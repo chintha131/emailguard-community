@@ -1,5 +1,9 @@
 # EmailGuard Community
 
+[**Try the interactive demo**](https://chintha131.github.io/emailguard-community/) · [Report a problem](https://github.com/chintha131/emailguard-community/issues/new/choose)
+
+Start with **Forwarded mail**. Compare the relay and final receiver to see why SPF can fail while DMARC passes. The demo reads bundled synthetic headers in your browser. Download a sample to explore it in the local app.
+
 Review the evidence behind a delivery issue before changing a campaign. EmailGuard brings message headers, sender authentication, domain records and link checks into a local dashboard. It cannot determine why a recipient did not open a message.
 
 [Install](docs/INSTALL.md) · [Example email](examples/sample.eml) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
