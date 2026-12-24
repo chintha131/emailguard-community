@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EMAIL CAMPAIGN FORENSICS DASHBOARD</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="./ui-fallback.css?v=31.2030.3" />
+
+  <style>
+      body, body * { -webkit-user-select: text; user-select: text; }
+      button, input, textarea, select { -webkit-user-select: auto; user-select: auto; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #030507;
+      color: #cbd5e1;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      overflow-x: hidden;
+      letter-spacing: -0.005em;
+    }
+    
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #080c10; }
+    ::-webkit-scrollbar-thumb { background: #ff9900; border-radius: 2px; }
+    
+    .panel-border { border: 1px solid #1e293b; }
+    .amber-header { background: #ff9900; color: #000; font-weight: 800; }
+    .amber-border { border-color: #ff9900; }
+    .terminal-tag { background: #101720; border: 1px solid #334155; }
+    
+    /* Heatmap / Treemap Tile Badges */
+    .tile-pass { background: rgba(16, 185, 129, 0.12); border: 1px solid #10b981; color: #34d399; }
+    .tile-warn { background: rgba(245, 158, 11, 0.12); border: 1px solid #f59e0b; color: #fbbf24; }
+    .tile-fail { background: rgba(244, 63, 94, 0.12); border: 1px solid #f43f5e; color: #fb7185; }
+    .tile-info { background: rgba(6, 182, 212, 0.12); border: 1px solid #06b6d4; color: #38bdf8; }
+    .tile-untested { background: rgba(100, 116, 139, 0.12); border: 1px solid #64748b; color: #94a3b8; }
+
+    .pulse-dot {
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.9); }
+    }
+
+    textarea, input, select {
+      background-color: #070b0f;
+      border: 1px solid #334155;
+      color: #fcd34d;
+      outline: none;
+    }
+    textarea:focus, input:focus, select:focus {
+      border-color: #ff9900;
+    }
+    .eg-url {
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: inline-block;
+      vertical-align: bottom;
+    }
+    .stage-card {
+      background: linear-gradient(180deg,#080c10 0%,#06090d 100%);
+      border: 1px solid #1e293b;
+      padding: 12px;
+      border-radius: 3px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.02);
+    }
+    .data-box { background:#05080b; border:1px solid #1e293b; border-radius:3px; }
+    .url-evidence { background:#05080b; border:1px solid #263449; border-radius:3px; padding:8px; }
+    .url-evidence-label { color:#94a3b8; font-size:9px; font-weight:700; letter-spacing:.04em; }
+    .url-evidence-value { color:#67e8f9; font-size:10px; line-height:1.55; word-break:break-all; overflow-wrap:anywhere; }
+    .url-evidence-value a { color:#67e8f9; text-decoration:underline; }
+    .cmd-block { background:#020407; border:1px solid #263449; padding:8px; white-space:pre-wrap; word-break:break-word; color:#a7f3d0; font-size:9px; }
+    .port-open { color:#34d399; } .port-closed { color:#fbbf24; } .port-fail { color:#fb7185; }
+    .data-value { color:#dbeafe; word-break:break-word; }
+    .image-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:10px; align-items:start; }
+    .image-card { background:#05080b; border:1px solid #263241; border-radius:3px; overflow:hidden; min-width:0; }
+    .image-preview { height:110px; width:100%; object-fit:contain; display:block; background:repeating-conic-gradient(#0b1117 0 25%,#070b0f 0 50%) 50%/12px 12px; }
+    .image-meta { padding:7px; font-size:10px; line-height:1.35; }
+    .modal-scroll { max-height:calc(100vh - 110px); overflow:auto; }
+    .settings-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px; }
+    .setting-card { background:#070b0f; border:1px solid #263241; padding:10px; border-radius:3px; }
+    .metric-card { background:#070b0f; border:1px solid #263241; padding:10px; border-radius:3px; min-height:72px; }
+    .metric-big { font-size:18px; font-weight:800; color:#fcd34d; }
+    .hyper-table { width:100%; border-collapse:collapse; }
+    .hyper-table th,.hyper-table td { border-bottom:1px solid #1e293b; padding:7px; text-align:left; vertical-align:top; }
+    .hyper-table th { color:#94a3b8; font-size:10px; font-weight:700; }
+    .hyper-table td { color:#dbeafe; font-size:10px; word-break:break-word; }
+    @media (max-width: 900px){ .image-grid{grid-template-columns:1fr;} .image-card > .flex{flex-direction:column}.image-card .preview-shell{width:100%;max-width:220px;flex-basis:auto;} }
+  
+    .image-card{background:#080c10;border:1px solid #1e293b;border-radius:3px;padding:10px;margin-bottom:6px;min-width:0}.image-card > .flex{align-items:flex-start}.image-card .image-meta{min-width:0;overflow:hidden}.image-card .preview-shell{flex:0 0 132px;min-width:132px}.image-card .image-preview{max-width:100%;max-height:132px;object-fit:contain}.image-card .break-all{overflow-wrap:anywhere;word-break:break-word}
+    .pixel-card{border-color:#164e63;background:#071017}
+    .preview-shell{width:116px;min-width:116px;height:86px;background:#020507;border:1px solid #263342;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .image-preview{max-width:112px;max-height:82px;object-fit:contain;background:#fff}
+    .preview-load{border:1px solid #155e75;color:#67e8f9;background:#071b22;padding:6px 9px;font:700 9px monospace;cursor:pointer}
+    .pixel-shell{border-color:#155e75;background:repeating-linear-gradient(45deg,#06141a,#06141a 4px,#081c24 4px,#081c24 8px)}
+    .pixel-visual{width:42px;height:42px;border:2px solid #22d3ee;background:#0e7490;display:flex;align-items:center;justify-content:center;color:#e0f2fe;font-size:8px;font-weight:700;box-shadow:0 0 14px rgba(34,211,238,.35)}
+
+    /* V20.10 compact professional shell */
+    .brand-container{display:flex;align-items:center;gap:7px;flex-shrink:0}
+    .brand-avatar{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #3b4d61;border-radius:7px;background:#0f1722;color:#ffb21a;font-size:9px;font-weight:800}
+    .brand-name{color:#e2e8f0;font-size:12px;font-weight:700}.brand-version{padding:2px 5px;border:1px solid #263342;border-radius:4px;color:#718096;font-size:8.5px;background:#070b10}
+    .top-nav{display:flex;align-items:center;gap:5px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.top-nav::-webkit-scrollbar{display:none}
+    .nav-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border:1px solid #263342;border-radius:6px;background:#0b1118;color:#aeb9c7;font-family:inherit;font-size:10px;font-weight:600;cursor:pointer;transition:.15s ease}
+    .nav-btn:hover{background:#121b25;border-color:#3b4d61;color:#fff}.nav-btn.active,.nav-btn[aria-selected="true"]{background:#17212d!important;border-color:#ffad00!important;color:#ffbd2e!important;box-shadow:0 0 8px rgba(255,173,0,.15)}
+    .nav-icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;font-size:9px;color:#8fa1b5}.nav-btn.active .nav-icon,.nav-btn[aria-selected="true"] .nav-icon{color:#ffbd2e}
+    .telemetry-bar{min-height:30px;display:flex;align-items:center;gap:14px;padding:0 10px;border:1px solid #1b2733;background:#06090d;overflow-x:auto;white-space:nowrap;font-size:9.5px}.telemetry-item{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}.telemetry-label{color:#6f8194;font-weight:600}.telemetry-value{font-weight:700}
+    .dash-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.dash-card{background:#070b0f;border:1px solid #263241;border-radius:6px;padding:11px;min-height:82px}.dash-card .k{color:#64748b;font-size:8.5px;text-transform:uppercase;letter-spacing:.05em}.dash-card .v{margin-top:5px;color:#e5edf6;font-size:19px;font-weight:800}.dash-card .s{margin-top:4px;color:#64748b;font-size:8.5px}.dash-actions{display:flex;flex-wrap:wrap;gap:6px}.action-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #334155;border-radius:6px;background:#101720;color:#cbd5e1;padding:7px 10px;font-size:9.5px;font-weight:700;cursor:pointer}.action-btn:hover{border-color:#f59e0b;color:#fbbf24}.action-btn.primary{background:#f59e0b;border-color:#f59e0b;color:#050709}.action-btn:disabled{opacity:.45;cursor:not-allowed}
+    .dash-table{width:100%;border-collapse:collapse}.dash-table th,.dash-table td{border-bottom:1px solid #1e293b;padding:8px;text-align:left;font-size:9px}.dash-table th{color:#64748b}.dash-table td{color:#cbd5e1}
+    @media(max-width:1200px){.dash-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:700px){.dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.brand-name{display:none}}
+.terminal-panel{background:#080c10;border:1px solid #263241;border-radius:4px}.status-badge{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #334155;border-radius:3px;color:#94a3b8;background:#101720;font-size:8px;font-weight:800}#view-dashboard,#view-scanner,#view-bulk,#view-issues,#view-ai{width:100%!important;min-width:0!important;max-width:100%!important;min-height:0!important;flex:1 1 auto!important;overflow:auto!important}#view-dashboard>*,#view-scanner>*,#view-bulk>*,#view-issues>*,#view-ai>*{min-width:0;max-width:100%}@media(max-width:800px){body{overflow:auto!important}main{overflow:visible!important}}
+.forensics-shell{background:#060a0e;border:1px solid #26384b;border-radius:4px;padding:10px;min-width:0;box-shadow:0 0 0 1px rgba(0,180,255,.03) inset}.forensics-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px 10px;border-bottom:1px solid #1c2a38}.forensics-kicker{color:#67e8f9;font:800 17px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.3px}.forensics-subtitle{color:#718096;font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;margin-top:4px}.forensics-primary,.forensics-btn{border:1px solid #08aee0;background:#07131c;color:#9be8ff;padding:7px 10px;border-radius:3px;font:800 9px ui-monospace,SFMono-Regular,Consolas,monospace;cursor:pointer}.forensics-primary{border-color:#0cc8f5;color:#d5f7ff}.forensics-primary:hover,.forensics-btn:hover{background:#0d2530;border-color:#36d5ff;color:#fff}.forensics-primary.compact,.forensics-btn.compact{white-space:nowrap}.forensics-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:8px}.forensic-metric{min-width:0;background:#081018;border:1px solid #26384b;padding:9px 10px;border-radius:2px}.forensic-metric span{display:block;color:#8ea0b4;font:800 8px ui-monospace,SFMono-Regular,Consolas,monospace}.forensic-metric b{display:block;color:#f1f5f9;font:800 23px/1.15 ui-monospace,SFMono-Regular,Consolas,monospace;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.forensic-metric small{display:block;color:#526579;font:8px ui-monospace,SFMono-Regular,Consolas,monospace;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.forensic-metric.danger b{color:#fb4b4b}.forensics-tools-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:8px}.forensic-tool{min-width:0;background:#071018;border:1px solid #173247;padding:9px;display:flex;flex-direction:column;gap:6px;border-radius:2px}.forensic-tool>i{color:#18cfff;font-size:18px}.forensic-tool b{color:#67e8f9;font:800 10px ui-monospace,SFMono-Regular,Consolas,monospace}.forensic-tool p{color:#6f8296;font:8px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;min-height:30px;margin:3px 0 2px}.forensic-tool button,.forensic-link{border:1px solid #087da8;background:#07141c;color:#66dfff;padding:6px 7px;font:800 8px ui-monospace,SFMono-Regular,Consolas,monospace;cursor:pointer}.forensic-tool button:hover,.forensic-link:hover{border-color:#20cfff;color:#fff;background:#0b202b}.forensics-control-grid,.forensics-lower-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:8px}.forensic-panel{min-width:0;background:#060d13;border:1px solid #203449;padding:9px;border-radius:2px}.forensic-panel.tall{min-height:210px}.forensic-panel-title{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #1c2a38;padding-bottom:7px;margin-bottom:7px;color:#f8c43a;font:800 10px ui-monospace,SFMono-Regular,Consolas,monospace}.forensic-input{min-width:0;background:#080f16;border:1px solid #2a4054;color:#bfefff;padding:8px;font:10px ui-monospace,SFMono-Regular,Consolas,monospace;outline:none;resize:vertical}.forensic-input:focus{border-color:#10bfe9}.forensic-table-wrap{min-width:0;overflow:auto}.forensic-table{width:100%;border-collapse:collapse;font:9px ui-monospace,SFMono-Regular,Consolas,monospace}.forensic-table th{color:#8498ad;background:#0a121a;text-align:left;padding:7px;border:1px solid #1b2b3a;white-space:nowrap}.forensic-table td{color:#b9c7d5;padding:7px;border:1px solid #172532;vertical-align:top}.forensic-table .score{color:#7dd3fc;font-weight:800}.forensic-table .issue-critical{color:#fb7185}.forensic-table .issue-warning{color:#fbbf24}.forensic-table .issue-info{color:#67e8f9}.forensic-table button{border:1px solid #2d536b;background:#08131c;color:#8de7ff;padding:4px 6px;font:800 8px ui-monospace,SFMono-Regular,Consolas,monospace;cursor:pointer}.forensic-empty{min-height:145px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:#526579;text-align:center;font:9px ui-monospace,SFMono-Regular,Consolas,monospace}.forensic-empty i{font-size:25px;color:#6b8299}.forensic-empty b{color:#b5c2cf;font-size:10px}.forensic-activity{background:#050a0e;border:1px solid #172532;padding:8px;color:#8fa3b8;min-height:36px;font:9px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap}.forensic-output{margin:0;min-height:74px;max-height:280px;overflow:auto;background:#04080c;border:1px solid #172532;color:#8fdcf0;padding:8px;font:9px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:1100px){.forensics-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.forensics-tools-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:760px){.forensics-head{align-items:flex-start;flex-direction:column}.forensics-kicker{font-size:14px}.forensics-metrics,.forensics-tools-grid,.forensics-control-grid,.forensics-lower-grid{grid-template-columns:1fr}.forensic-panel.tall{min-height:180px}}
+</style>
+
+<style id="v13-selection-fix">
+  html, body, body * { -webkit-user-select: text !important; user-select: text !important; }
+  button, input[type="button"], input[type="submit"], select, option, [role="button"] { -webkit-user-select: none !important; user-select: none !important; }
+  a, code, pre, textarea, input { -webkit-user-select: text !important; user-select: text !important; }
+</style>
+
+<style id="emailguard-v17-layout-fix">
+html,body{width:100%;height:100%;min-width:0}
+body{overflow:hidden!important}
+header{min-width:0;overflow:hidden}
+header>div,header>nav{min-width:0}
+header nav{overflow-x:auto;white-space:nowrap;flex:1 1 auto;justify-content:flex-end}
+main{width:100%;min-width:0;min-height:0;display:flex!important;flex-direction:column;overflow:hidden!important}
+#view-scanner,#view-bulk,#view-issues,#view-ai{width:100%!important;min-width:0!important;max-width:100%!important;min-height:0!important;flex:1 1 auto!important;overflow:auto!important}
+#view-scanner>* ,#view-bulk>* ,#view-issues>* ,#view-ai>*{min-width:0;max-width:100%}
+#view-scanner .grid,#view-bulk .grid,#view-issues .grid,#view-ai .grid{min-width:0}
+textarea,input,select,button{max-width:100%}
+.break-all{overflow-wrap:anywhere;word-break:break-word}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#stage11-body,#issue-grid,#ai-response-box,#system-tool-result,.eg169-panel,.eg169-url{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+#stage11-body .bg-\[\#0d1218\],#issue-grid .bg-\[\#0d1218\]{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:1100px){header{align-items:flex-start;gap:6px}header>div:first-child{flex:0 1 38%;overflow:hidden}header nav{justify-content:flex-start;flex:1 1 62%}}
+@media(max-width:800px){body{padding:4px;gap:4px;font-size:10px}header{flex-wrap:wrap}header>div:first-child{width:100%;flex:1 1 100%}header nav{width:100%;flex:1 1 100%;justify-content:flex-start}main{overflow:auto!important}.col-span-12,.lg\:col-span-12{grid-column:span 12/span 12!important}}
+</style>
+
+<style id="domain-hyper-clear-v20">
+#domain-hyper-modal{padding:14px}
+#domain-hyper-modal>.bg-\[\#080c10\]{width:min(1180px,98vw)!important;max-width:1180px!important;max-height:94vh!important;overflow:hidden}
+.domain-hyper-body{max-height:calc(94vh - 64px);overflow:auto}
+.domain-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.domain-kpi{background:#070b0f;border:1px solid #263241;border-radius:3px;padding:9px;min-width:0}
+.domain-kpi-label{font-size:9px;color:#718096;font-weight:700;letter-spacing:.05em;margin-bottom:5px}
+.domain-kpi-value{font-size:13px;font-weight:800;color:#e2e8f0;line-height:1.35;overflow-wrap:anywhere}
+.domain-section{background:#070b0f;border:1px solid #263241;border-radius:3px;overflow:hidden}
+.domain-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;background:#0b1118;border-bottom:1px solid #263241;color:#ffb21a;font-size:10px;font-weight:800}
+.domain-record-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.domain-record-table th,.domain-record-table td{padding:7px 9px;border-bottom:1px solid #1e293b;vertical-align:top;text-align:left}
+.domain-record-table th{background:#0a0f14;color:#718096;font-size:9px}
+.domain-record-table td{color:#dbeafe;font-size:9.5px;overflow-wrap:anywhere;word-break:break-word}
+.domain-record-table th:nth-child(1){width:115px}.domain-record-table th:nth-child(2){width:105px}.domain-record-table th:nth-child(3){width:auto}
+.domain-pill{display:inline-flex;align-items:center;padding:2px 6px;border:1px solid #334155;border-radius:3px;font-size:8px;font-weight:800;white-space:nowrap}
+.domain-state-pass{color:#34d399!important;border-color:#065f46!important;background:#052e24}
+.domain-state-warn{color:#fbbf24!important;border-color:#92400e!important;background:#351f04}
+.domain-state-fail{color:#fb7185!important;border-color:#9f1239!important;background:#3a0718}
+.domain-state-na{color:#94a3b8!important;border-color:#475569!important;background:#111827}
+.domain-muted{color:#64748b}
+.domain-note{padding:7px 9px;color:#64748b;font-size:8.5px;border-top:1px solid #1e293b}
+.domain-trace-row{display:grid;grid-template-columns:60px 100px 85px minmax(0,1fr);gap:8px;padding:8px 10px;border-bottom:1px solid #1e293b;align-items:start}
+.domain-trace-row:last-child{border-bottom:0}
+.domain-trace-hop{color:#ffb21a;font-weight:800}.domain-trace-url{color:#67e8f9;overflow-wrap:anywhere;word-break:break-word}
+.domain-raw{margin:0;padding:10px;background:#030507;color:#a7f3d0;font-size:9px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:360px;overflow:auto}
+.domain-empty{padding:16px;text-align:center;color:#64748b;font-size:10px}
+@media(max-width:900px){.domain-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.domain-trace-row{grid-template-columns:50px 85px 75px minmax(0,1fr)}}
+@media(max-width:560px){.domain-summary-grid{grid-template-columns:1fr}.domain-trace-row{grid-template-columns:1fr}}
+</style>
+
+
+<style id="v20-5-terminal-layout">
+  /* Stable terminal geometry: no accidental giant empty regions. */
+  #view-scanner{overflow:auto!important}
+  #view-scanner .stage-grid-v205{
+    display:grid!important;
+    grid-template-columns:repeat(12,minmax(0,1fr));
+    gap:8px;
+    align-items:stretch;
+  }
+  #view-scanner .stage-card{
+    min-width:0;
+    height:100%;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    box-sizing:border-box;
+  }
+  #view-scanner .stage-card>div[id$="-body"]{
+    flex:1 1 auto;
+    min-height:0;
+  }
+  #view-scanner .stage-card .cmd-block{
+    max-height:260px;
+    overflow:auto;
+  }
+  #view-scanner .stage-card.span-half{grid-column:span 6}
+  #view-scanner .stage-card.span-full{grid-column:1/-1}
+  #view-scanner .stage-card.span-large{grid-column:span 8}
+  #view-scanner .stage-card.span-small{grid-column:span 4}
+  #view-scanner .stage-card.compact{min-height:156px}
+  #view-scanner .stage-card.standard{min-height:190px}
+  #view-scanner .stage-card.long{min-height:245px}
+  #view-scanner .stage-card.xlong{min-height:310px}
+  .v205-subgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .v205-stat{background:#080d12;border:1px solid #233142;padding:7px;min-width:0}
+  .v205-stat .label{font-size:8px;color:#64748b;font-weight:700}
+  .v205-stat .value{font-size:13px;color:#fbbf24;font-weight:800;margin-top:3px;overflow-wrap:anywhere}
+  .v205-list{display:grid;gap:5px}
+  .v205-row{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:8px;padding:6px 7px;background:#05080b;border:1px solid #1d2a38;align-items:start}
+  .v205-row .k{color:#718096;font-size:8.5px;font-weight:700}
+  .v205-row .v{color:#dbeafe;font-size:9.5px;overflow-wrap:anywhere}
+  .v205-row .s{text-align:right;font-size:8.5px;font-weight:800}
+  .v205-empty{border:1px dashed #334155;background:#060a0e;padding:12px;text-align:center;color:#64748b;font-size:9px}
+  .v205-link{color:#67e8f9;text-decoration:underline;text-decoration-style:dotted;overflow-wrap:anywhere;word-break:break-word}
+  .v205-link:hover{color:#a5f3fc;text-decoration-style:solid}
+  .v205-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .v205-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:0 9px;border:1px solid #334155;border-radius:4px;background:#0b1118;color:#cbd5e1;font:700 8.5px/1 inherit;cursor:pointer}
+  .v205-btn:hover{border-color:#ffad00;color:#ffbd2e;background:#111923}
+  .v205-btn.primary{background:#ffad00;border-color:#ffad00;color:#000}
+  .v205-btn.info{border-color:#155e75;color:#67e8f9}
+  .v205-btn.danger{border-color:#9f1239;color:#fb7185}
+  .stage-card .image-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .stage-card .image-card{min-width:0}
+  .stage-card .image-card .image-actions,.stage-card .image-card .link-actions{display:flex;flex-wrap:wrap;gap:4px}
+  .stage-card .real-image-preview{max-width:100%;max-height:112px;object-fit:contain}
+  .stage-card .landing-diagnosis{background:#071017;border:1px solid #164e63;padding:7px}
+  .stage-card table{min-width:620px}
+  @media(max-width:1000px){
+    #view-scanner .stage-card.span-half,#view-scanner .stage-card.span-large,#view-scanner .stage-card.span-small{grid-column:1/-1}
+    .v205-subgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:600px){
+    .v205-subgrid{grid-template-columns:1fr}
+    .v205-row{grid-template-columns:1fr}
+    .v205-row .s{text-align:left}
+    .stage-card .image-grid{grid-template-columns:1fr}
+  }
+  /* Modal: compact header + large readable content. */
+  #domain-hyper-modal .domain-hyper-body{padding-bottom:24px}
+  #domain-hyper-modal .domain-kpi-value{font-size:12px}
+  #domain-hyper-modal .domain-section{margin-bottom:8px}
+  #domain-hyper-modal .domain-record-table th,
+  #domain-hyper-modal .domain-record-table td{padding:8px 10px}
+</style>
+
+</head>
+<body class="min-h-screen flex flex-col p-2 space-y-2 select-text">
+
+  <!-- TOP NAVIGATION / STATUS BAR -->
+  <header class="flex items-center justify-between bg-[#080c10] border border-[#223142] px-2.5 py-1 rounded-sm shadow-md gap-2">
+    <div class="brand-container">
+      <div class="brand-avatar">EG</div><span class="brand-name">EMAIL CAMPAIGN FORENSICS</span><span class="brand-version">EVIDENCE MODE</span>
+      <span id="clock" class="text-amber-400 font-bold text-[9.5px] ml-2">--:--:-- UTC</span>
+      <span data-backend-health class="border border-slate-700 bg-[#0d1218] px-2 py-1 text-[8.5px] text-slate-500">BACKEND: CHECKING...</span><span class="terminal-tag px-2 py-1 text-[8px] text-cyan-300">EVIDENCE-FIRST / NO FABRICATED DATA</span>
+    </div>
+    <nav class="top-nav" id="top-nav-tabs">
+      <button type="button" id="nav-dashboard" data-eg-tab="dashboard" aria-controls="view-dashboard" aria-selected="true" onclick="switchTab('dashboard')" class="nav-btn active"><span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span><span>Dashboard</span></button>
+      <button type="button" id="nav-scanner" data-eg-tab="scanner" aria-controls="view-scanner" aria-selected="false" onclick="switchTab('scanner')" class="nav-btn"><span class="nav-icon">12</span><span>Scanner</span></button>
+      <button type="button" id="nav-bulk" data-eg-tab="bulk" aria-controls="view-bulk" aria-selected="false" onclick="switchTab('bulk')" class="nav-btn"><span class="nav-icon"><i class="fa-solid fa-users-check"></i></span><span>Bulk</span></button>
+      <button type="button" id="nav-issues" data-eg-tab="issues" aria-controls="view-issues" aria-selected="false" onclick="switchTab('issues')" class="nav-btn"><span class="nav-icon"><i class="fa-solid fa-triangle-exclamation"></i></span><span>Issues</span><span id="nav-issue-badge" class="ml-0.5 bg-slate-700 text-slate-200 text-[8px] px-1 rounded-full">0</span></button>
+      <button type="button" id="nav-ai" data-eg-tab="ai" aria-controls="view-ai" aria-selected="false" onclick="switchTab('ai')" class="nav-btn"><span class="nav-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span><span>AI Labs</span></button>
+      <button type="button" onclick="openDomainHyperView()" class="nav-btn"><span class="nav-icon"><i class="fa-solid fa-globe"></i></span><span>Domain</span></button>
+      <button type="button" onclick="openSystemTools()" class="nav-btn"><span class="nav-icon"><i class="fa-solid fa-terminal"></i></span><span>Tools</span></button>
+      <button type="button" onclick="runAdvancedSelfTest()" class="nav-btn"><span class="nav-icon"><i class="fa-solid fa-vial-circle-check"></i></span><span>Self Test</span></button>
+      <button type="button" onclick="copySelectedText()" class="nav-btn" title="Copy selected text only"><span class="nav-icon"><i class="fa-regular fa-copy"></i></span><span>Copy</span></button>
+      <button type="button" onclick="openSettings()" class="nav-btn"><span class="nav-icon"><i class="fa-solid fa-sliders"></i></span><span>Settings</span></button>
+      <button type="button" onclick="logoutDemo()" class="nav-btn" title="End your EmailGuard session"><span class="nav-icon"><i class="fa-solid fa-right-from-bracket"></i></span><span>Log out</span></button>
+    </nav>
+  </header>
+
+  <div class="telemetry-bar">
+    <div class="telemetry-item"><i class="fa-solid fa-satellite-dish text-amber-400"></i><span class="text-amber-400 font-bold">EVIDENCE</span></div>
+    <div id="ticker-spf" class="telemetry-item"><span class="telemetry-label">SPF</span><span class="telemetry-value">NOT TESTED</span></div>
+    <div id="ticker-dkim" class="telemetry-item"><span class="telemetry-label">DKIM</span><span class="telemetry-value">NOT TESTED</span></div>
+    <div id="ticker-dmarc" class="telemetry-item"><span class="telemetry-label">DMARC</span><span class="telemetry-value">NOT TESTED</span></div>
+    <div id="ticker-links" class="telemetry-item"><span class="telemetry-label">LINKS</span><span class="telemetry-value">NOT TESTED</span></div>
+    <div id="ticker-pixel" class="telemetry-item"><span class="telemetry-label">PIXEL</span><span class="telemetry-value">NOT TESTED</span></div>
+    <div id="ticker-landing" class="telemetry-item"><span class="telemetry-label">LANDING</span><span class="telemetry-value">NOT TESTED</span></div>
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="grid grid-cols-12 gap-2 flex-1 overflow-hidden">
+
+    <!-- VIEW 0: EMAIL CAMPAIGN FORENSICS DASHBOARD -->
+    <div id="view-dashboard" data-eg-view="dashboard" class="col-span-12 flex flex-col space-y-2 overflow-y-auto pr-1">
+      <section class="forensics-shell">
+        <div class="forensics-head">
+          <div class="min-w-0">
+            <div class="forensics-kicker"><i class="fa-solid fa-crosshairs mr-2"></i>EMAIL CAMPAIGN FORENSICS DASHBOARD</div>
+            <div class="forensics-subtitle">Analyze real campaign scans, compare evidence, inspect issues, and audit diagnostic activity. No synthetic campaign metrics are displayed.</div>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="forensics-primary" onclick="runNewCampaignScan()"><i class="fa-solid fa-play mr-1"></i>RUN NEW CAMPAIGN SCAN</button>
+            <button type="button" class="forensics-btn" onclick="showForensicsHelp()"><i class="fa-solid fa-circle-info mr-1"></i>HELP</button>
+          </div>
+        </div>
+
+        <div class="forensics-metrics" id="forensics-metrics">
+          <div class="forensic-metric"><span>TOTAL CAMPAIGNS</span><b id="fm-campaigns">0</b><small>stored scan records</small></div>
+          <div class="forensic-metric"><span>DOMAINS ANALYZED</span><b id="fm-domains">0</b><small>observed URL domains</small></div>
+          <div class="forensic-metric"><span>EMAILS SCANNED</span><b id="fm-emails">0</b><small>completed campaign scans</small></div>
+          <div class="forensic-metric danger"><span>ISSUES FOUND</span><b id="fm-issues">0</b><small>recorded across scans</small></div>
+          <div class="forensic-metric"><span>PROVIDERS DETECTED</span><b id="fm-providers">0</b><small id="fm-providers-detail">provider integration evidence only</small></div>
+          <div class="forensic-metric"><span>LAST SCAN</span><b id="fm-last">N/A</b><small id="fm-last-detail">no scan loaded</small></div>
+        </div>
+
+        <div class="forensics-tools-grid">
+          <article class="forensic-tool"><i class="fa-solid fa-file-waveform"></i><div><b>SCAN HISTORY</b><p>View completed campaign scan records.</p></div><button type="button" onclick="v30History()">OPEN SCAN HISTORY</button></article>
+          <article class="forensic-tool"><i class="fa-solid fa-diagram-project"></i><div><b>EVIDENCE GRAPH</b><p>Explore relationships between email, domains, URLs and assets.</p></div><button type="button" onclick="v30Graph()">OPEN EVIDENCE GRAPH</button></article>
+          <article class="forensic-tool"><i class="fa-solid fa-clipboard-list"></i><div><b>AUDIT LOG</b><p>Inspect recorded diagnostic actions and scan events.</p></div><button type="button" onclick="v30AuditLog()">OPEN AUDIT LOG</button></article>
+          <article class="forensic-tool"><i class="fa-solid fa-server"></i><div><b>PROVIDERS</b><p>Check configured diagnostic provider capabilities.</p></div><button type="button" onclick="v30Providers()">OPEN PROVIDERS</button></article>
+          <article class="forensic-tool"><i class="fa-solid fa-globe"></i><div><b>RDAP / WHOIS</b><p>Query public domain registration evidence.</p></div><button type="button" onclick="v30RDAP()">OPEN RDAP / WHOIS</button></article>
+          <article class="forensic-tool"><i class="fa-solid fa-shield-halved"></i><div><b>DNSBL</b><p>Show configured reputation lookup state without fabrication.</p></div><button type="button" onclick="v30DNSBL()">OPEN DNSBL</button></article>
+          <article class="forensic-tool"><i class="fa-solid fa-code"></i><div><b>SCHEMA CHECK</b><p>Validate the current scan JSON contract.</p></div><button type="button" onclick="v30Schema()">OPEN SCHEMA CHECK</button></article>
+        </div>
+
+        <div class="forensics-control-grid">
+          <section class="forensic-panel">
+            <div class="forensic-panel-title"><span><i class="fa-solid fa-crosshairs mr-1"></i>DOMAIN / TOOL TARGET</span><span class="text-slate-500">LIVE EVIDENCE</span></div>
+            <div class="flex gap-1.5">
+              <input id="v30-target" class="forensic-input flex-1" placeholder="example.com or IP" autocomplete="off">
+              <button type="button" class="forensics-primary compact" onclick="dashboardAnalyzeTarget()"><i class="fa-solid fa-magnifying-glass mr-1"></i>ANALYZE</button>
+            </div>
+          </section>
+          <section class="forensic-panel">
+            <div class="forensic-panel-title"><span><i class="fa-solid fa-right-left mr-1"></i>CAMPAIGN COMPARISON</span><span class="text-slate-500">JSON SCAN OBJECTS</span></div>
+            <div class="flex gap-1.5">
+              <textarea id="v30-campaign-input" class="forensic-input flex-1" rows="2" placeholder="Optional JSON array of previous scan objects"></textarea>
+              <button type="button" class="forensics-btn compact" onclick="v30CampaignCompare()"><i class="fa-solid fa-chart-column mr-1"></i>COMPARE</button>
+            </div>
+          </section>
+        </div>
+
+        <div class="forensics-lower-grid">
+          <section class="forensic-panel tall">
+            <div class="forensic-panel-title"><span><i class="fa-regular fa-clock mr-1"></i>RECENT CAMPAIGNS</span><button type="button" class="forensic-link" onclick="refreshForensicsDashboard()">REFRESH</button></div>
+            <div id="forensics-recent" class="forensic-table-wrap"><div class="forensic-empty"><i class="fa-regular fa-folder-open"></i><b>No campaign scans yet.</b><span>Run a campaign scan to populate this table.</span></div></div>
+          </section>
+          <section class="forensic-panel tall">
+            <div class="forensic-panel-title"><span><i class="fa-solid fa-triangle-exclamation mr-1"></i>TOP ISSUES (ALL CAMPAIGNS)</span><span id="forensics-issue-state" class="text-slate-500">0 ISSUES</span></div>
+            <div id="forensics-top-issues" class="forensic-table-wrap"><div class="forensic-empty"><i class="fa-regular fa-file-lines"></i><b>No issues found yet.</b><span>Issues appear here only after real campaign scans.</span></div></div>
+          </section>
+        </div>
+
+        <section class="forensic-panel">
+          <div class="forensic-panel-title"><span><i class="fa-solid fa-terminal mr-1"></i>RECENT ACTIVITY</span><span id="forensics-activity-state" class="text-slate-500">NO ACTIVITY</span></div>
+          <div id="forensics-activity" class="forensic-activity">No diagnostic activity recorded yet.</div>
+        </section>
+
+        <section class="forensic-panel">
+          <div class="forensic-panel-title"><span><i class="fa-solid fa-square-poll-vertical mr-1"></i>TOOL / COMPARISON RESULT</span><button type="button" class="forensic-link" onclick="clearForensicsOutput()">CLEAR</button></div>
+          <pre id="v30-output" class="forensic-output">No tool result loaded.</pre>
+        </section>
+      </section>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: 12-STAGE CAMPAIGN SCANNER & DIAGNOSTIC PIPELINE             -->
+    <!-- =================================================================== -->
+    <div id="view-scanner" data-eg-view="scanner" class="col-span-12 flex flex-col space-y-2 overflow-y-auto pr-1">
+      
+      <!-- TOP INPUT BAR: RAW EMAIL & EXPECTED URL PARAMETERS -->
+      <section class="bg-[#080c10] panel-border p-2.5 rounded-sm space-y-2">
+        <div class="flex justify-between items-center border-b border-slate-800 pb-1.5">
+          <span class="font-bold text-amber-400 text-xs flex items-center gap-1.5">
+            <i class="fa-solid fa-code text-amber-500"></i>RAW EMAIL SOURCE (RFC822 / MIME / HTML) & EXPECTED CLIENT CONFIG
+          </span>
+          <div class="flex space-x-2 text-[9.5px]">
+            <button type="button" onclick="loadSampleEML()" class="text-cyan-400 hover:underline font-mono">
+              <i class="fa-solid fa-file-import mr-1"></i>[LOAD SAMPLE CAMPAIGN EML]
+            </button>
+            <button type="button" onclick="clearScannerInputs()" class="text-slate-400 hover:text-rose-400 font-mono">
+              <i class="fa-solid fa-rotate-right mr-1"></i>[CLEAR INPUTS]
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2">
+          <div class="col-span-12 lg:col-span-7 flex flex-col space-y-1">
+            <label class="text-[9.5px] text-slate-400">PASTE RAW EMAIL SOURCE (EML / MIME MULTIPART / HTML):</label>
+            <textarea id="raw-email-input" class="w-full bg-[#0d1218] border border-slate-700 p-2 text-[10px] text-amber-300 font-mono h-24 focus:border-amber-500 focus:outline-none resize-none" placeholder="Paste RFC822 EML source code, MIME multipart, or campaign HTML here..."></textarea>
+          </div>
+
+          <div class="col-span-12 lg:col-span-5 flex flex-col justify-between space-y-1">
+            <div>
+              <label class="text-[9.5px] text-slate-400">EXPECTED CLIENT TARGET URL (FOR PARAMETER AUDIT):</label>
+              <input type="text" id="expected-url-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-amber-300 font-mono focus:border-amber-500 focus:outline-none" value="" placeholder="https://brand.example/target?param=value" />
+               <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 mt-1.5">
+                 <input type="text" id="expected-landing-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="EXPECTED FINAL LANDING URL (OPTIONAL)" />
+                 <input type="text" id="manual-pixel-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="OPEN PIXEL URL (OPTIONAL)" />
+                 <input type="text" id="test-recipient-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="TEST RECIPIENT / SEED MAILBOX (OPTIONAL)" />
+                 <label class="flex items-center gap-2 p-1.5 border border-slate-700 bg-[#0d1218] text-[9.5px] text-slate-400">
+                   <input id="live-diagnostics-input" type="checkbox" class="accent-amber-500" />
+                   LIVE DNS / HTTP / TLS / REDIRECT TESTS
+                 </label>
+               </div>
+               <div class="flex gap-1.5 mt-1.5">
+                 <label class="flex-1 border border-slate-700 bg-[#0d1218] p-1.5 text-center text-[9.5px] text-cyan-300 font-bold cursor-pointer">
+                   <i class="fa-solid fa-upload mr-1"></i>UPLOAD .EML
+                   <input id="eml-file-input" type="file" accept=".eml,message/rfc822,.txt" class="hidden" />
+                 </label>
+                 <span data-backend-health class="border border-slate-700 bg-[#0d1218] p-1.5 text-[9.5px] text-slate-500">BACKEND: CHECKING...</span>
+               </div>
+
+            </div>
+
+            <div class="flex space-x-2 pt-1">
+              <button type="button" onclick="runCampaignScan()" class="flex-1 amber-header py-2 font-bold text-xs hover:bg-amber-400 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg">
+                <i class="fa-solid fa-play text-sm"></i>
+                <span>EXECUTE 12-STAGE SCANNER</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12 DIAGNOSTIC STAGES CONTAINER -->
+      <div class="grid grid-cols-12 gap-2 stage-grid-v205">
+        
+        <!-- STAGE 01: DELIVERY & RECEPTION TEST -->
+        <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">01</span> DELIVERY & RECEPTION TEST
+            </span>
+            <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 border border-slate-700 font-bold">NOT_TESTED</span>
+          </div>
+          <div id="stage01-body" class="space-y-1.5 text-[10px] font-mono"><div class="text-slate-500">Mailbox placement: NOT_TESTED — a real authorized mailbox/IMAP/API connector is required. No delivery or inbox placement is inferred from an EML file.</div>
+        </div>
+        </div>
+
+<!-- STAGE 02: RAW RFC822 / EML PARSER -->
+        <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">02</span> RAW RFC822 / EML PARSER
+            </span>
+            <span id="stage02-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+          </div>
+          <div id="stage02-body" class="space-y-1 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded max-h-[90px] overflow-y-auto"><div class="text-slate-500">No EML source loaded. MIME parsing has not run.</div>
+        </div>
+        </div>
+
+<!-- STAGE 03: AUTHENTICATION PIPELINE -->
+        <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">03</span> AUTHENTICATION PIPELINE
+            </span>
+            <span id="stage03-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+          </div>
+          <div id="stage03-body" class="space-y-1 text-[10px] font-mono"><div class="text-slate-500">No authentication evidence loaded. SPF/DKIM/DMARC results will be rendered from message headers and/or live DNS checks after a scan.</div>
+        </div>
+
+        
+        <!-- ADVANCED MESSAGE INVENTORY -->
+        <div class="col-span-12 stage-card span-full compact space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-cyan-300 text-xs flex items-center gap-1">
+              <span class="bg-cyan-950 text-cyan-300 border border-cyan-800 px-1.5 py-0.5 text-[9px] mr-1">INV</span>
+              MESSAGE LINK / UNSUBSCRIBE INVENTORY
+            </span>
+            <span id="inventory-badge" class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
+          </div>
+          <div id="message-inventory" class="grid grid-cols-2 md:grid-cols-6 gap-2">
+            <div class="metric-card"><div class="text-slate-500 text-[9px]">CLICKABLE LINKS</div><div id="inv-anchor-count" class="metric-big">—</div></div>
+            <div class="metric-card"><div class="text-slate-500 text-[9px]">URL REFERENCES</div><div id="inv-url-count" class="metric-big">—</div></div>
+            <div class="metric-card"><div class="text-slate-500 text-[9px]">TRACKING LINKS</div><div id="inv-tracking-count" class="metric-big">—</div></div>
+            <div class="metric-card"><div class="text-slate-500 text-[9px]">OPEN PIXELS</div><div id="inv-pixel-count" class="metric-big">—</div></div>
+            <div class="metric-card"><div class="text-slate-500 text-[9px]">UNSUBSCRIBE</div><div id="inv-unsub-count" class="metric-big">—</div></div>
+            <div class="metric-card"><div class="text-slate-500 text-[9px]">MALFORMED URLS</div><div id="inv-malformed-count" class="metric-big">—</div></div>
+          </div>
+          <div id="unsubscribe-evidence" class="data-box p-2 text-[9.5px] text-slate-400">No message scanned yet.</div>
+          <div id="link-inventory-table" class="overflow-auto"></div>
+        </div>
+        </div>
+
+<!-- STAGE 04: OPEN TRACKING PIXEL ANALYZER -->
+        <div class="col-span-12 lg:col-span-6 stage-card span-half long space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">04</span> OPEN TRACKING PIXEL ANALYZER
+            </span>
+            <span id="stage04-badge" class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
+          </div>
+          <div id="stage04-body" class="space-y-2 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded">
+            <div id="stage04-summary"></div>
+            <div class="border-t border-slate-800 pt-2">
+              <div class="text-slate-400 font-bold mb-1">IMAGE / ASSET VISUAL CHECK</div>
+              <div id="stage04-images" class="image-grid"></div>
+            </div>
+            <div class="border-t border-slate-800 pt-2">
+              <div class="text-slate-400 font-bold mb-1">EMAIL CONTENT INVENTORY — EXTRACTED FROM THIS MESSAGE</div>
+              <div id="stage04-content-summary" class="grid grid-cols-2 md:grid-cols-6 gap-1.5 mb-2"></div>
+              <div id="stage04-content-details" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STAGE 05: CLICK TRACKING & REDIRECT CHAIN VISUALIZER -->
+        <div class="col-span-12 stage-card span-full long space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">05</span> CLICK TRACKING & REDIRECT CHAIN VISUALIZER
+            </span>
+            <span id="stage05-badge" class="text-[9px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
+          </div>
+          <div id="stage05-body" class="space-y-1.5 text-[10px] font-mono"><div class="text-slate-500">No link evidence loaded. Run a scan to detect URLs and, when enabled, perform safe HTTP/TLS checks.</div>
+        </div>
+        </div>
+
+<!-- STAGE 06: TRACKING PARAMETER AUDIT & COMPARISON ENGINE -->
+        <div class="col-span-12 stage-card span-full long space-y-2 border-amber-500/50">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">06</span> TRACKING PARAMETER AUDIT & COMPARISON ENGINE
+            </span>
+            <span id="stage06-badge" class="text-[9px] bg-rose-950 text-rose-300 border border-rose-800 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+          </div>
+          <div id="stage06-body" class="space-y-2 text-[10px] font-mono"><div class="text-slate-500">No parameter comparison has run. Provide an expected URL and run a scan to compare observed parameters.</div>
+        </div>
+        </div>
+
+<!-- STAGE 07: TRACKING DOMAIN HEALTH -->
+        <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">07</span> TRACKING DOMAIN HEALTH
+            </span>
+            <span id="stage07-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
+          </div>
+          <div id="stage07-body" class="space-y-1 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded"><div class="text-slate-500">No tracking-domain evidence loaded. DNS/TLS status will appear after a scan.</div>
+        </div>
+        </div>
+
+<!-- STAGE 08: LANDING PAGE DIAGNOSTICS -->
+        <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">08</span> LANDING PAGE DIAGNOSTICS
+            </span>
+            <span id="stage08-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
+          </div>
+          <div id="stage08-body" class="space-y-1 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded"><div class="text-slate-500">No landing-page evidence loaded. HTTP/TLS diagnostics will appear only when an observed/expected landing URL is available and live diagnostics are enabled.</div>
+        </div>
+        </div>
+
+<!-- STAGE 09: EVENT CORRELATION MATRIX -->
+        <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">09</span> EVENT CORRELATION MATRIX
+            </span>
+            <span id="stage09-badge" class="text-[9px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+          </div>
+          <div id="stage09-body" class="space-y-1 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded"><div class="text-slate-500">No event telemetry connected. Delivery, open, click, inbox, spam, and event-DB states remain UNVERIFIED/NOT_TESTED until an authorized provider or mailbox connector supplies evidence.</div>
+        </div>
+        </div>
+
+<!-- STAGE 10: CAMPAIGN DELIVERY TIMELINE -->
+        <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1"><span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">10</span> CAMPAIGN DELIVERY TIMELINE</span>
+            <span id="stage10-badge" class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 border border-slate-700 font-bold">NOT_TESTED</span>
+          </div>
+          <div id="stage10-body" class="space-y-1 text-[9.5px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded"><div class="text-slate-500">No delivery timeline observed. Mailbox/event telemetry is not connected.</div>
+        </div>
+        </div>
+
+<!-- STAGE 11: ROOT CAUSE ANALYSIS ENGINE -->
+        <div class="col-span-12 lg:col-span-8 stage-card span-large xlong space-y-2 border-rose-500/50">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1"><span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">11</span> ROOT CAUSE ANALYSIS ENGINE</span>
+            <span id="stage11-badge" class="text-[9px] bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+          </div>
+          <div id="stage11-body" class="space-y-2 text-[10px] font-mono"><div class="text-slate-500">No root-cause findings until a scan produces evidence.</div>
+        </div>
+        </div>
+
+<!-- STAGE 12: DIAGNOSTIC REPORTING & EXPORTS -->
+        <div class="col-span-12 lg:col-span-4 stage-card span-small xlong space-y-2 flex flex-col justify-between">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">12</span> REPORTING & EXPORTS
+            </span>
+            <span id="stage12-badge" class="text-[9px] bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 font-bold">NO SCAN</span>
+          </div>
+          <p class="text-slate-400 text-[10px]">Export full 12-stage diagnostic analysis for campaign documentation and client reporting.</p>
+          <div class="space-y-1.5 pt-2">
+            <button type="button" onclick="exportDiagnosticJSON()" class="w-full bg-[#101720] hover:bg-slate-800 border border-slate-700 text-slate-300 py-1.5 font-bold text-[10px] transition-all flex items-center justify-center gap-1">
+              <i class="fa-solid fa-download text-amber-400"></i>EXPORT DIAGNOSTIC REPORT (JSON)
+            </button>
+            <button type="button" onclick="exportDiagnosticPDF()" class="w-full bg-[#101720] hover:bg-slate-800 border border-slate-700 text-slate-300 py-1.5 font-bold text-[10px] transition-all flex items-center justify-center gap-1"><i class="fa-solid fa-file-pdf text-rose-400"></i>PRINT / SAVE PDF</button>
+            <button type="button" onclick="exportDiagnosticCSV()" class="w-full bg-[#101720] hover:bg-slate-800 border border-slate-700 text-slate-300 py-1.5 font-bold text-[10px] transition-all flex items-center justify-center gap-1">
+              <i class="fa-solid fa-file-csv text-emerald-400"></i>EXPORT PARAMETER AUDIT (CSV)
+            </button>
+            <button type="button" onclick="generateAIReport()" class="w-full amber-header py-1.5 font-bold text-[10px] hover:bg-amber-400 transition-all flex items-center justify-center gap-1">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>GENERATE GROUNDED EXECUTIVE SUMMARY
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: BULK RECIPIENT VERIFIER PANEL                               -->
+    <!-- =================================================================== -->
+    <div id="view-bulk" data-eg-view="bulk" class="col-span-12 hidden flex-col space-y-2 overflow-y-auto">
+      <div class="bg-[#080c10] panel-border p-2 flex flex-wrap items-center justify-between gap-2 rounded-sm">
+        <div class="flex items-center space-x-2">
+          <span class="amber-header px-2 py-0.5 text-xs font-bold">BULK RECIPIENT VERIFIER</span>
+          <span class="text-slate-400 text-[10px]">PIPELINE: <strong class="text-emerald-400">SYNTAX → DNS MX → DISPOSABLE → ROLE → ENTROPY → PROVIDER</strong></span><span class="text-amber-400 text-[9px] ml-2">MAILBOX EXISTENCE IS NOT VERIFIED</span>
+        </div>
+        <div class="flex space-x-1.5 text-[10px]">
+          <button type="button" onclick="startBulkVerification()" class="amber-header px-3 py-1 font-bold"><i class="fa-solid fa-play mr-1"></i>START BATCH</button>
+          <button type="button" onclick="pauseBulkVerification()" class="bg-[#141b22] text-slate-300 border border-slate-700 px-3 py-1 font-bold hover:text-amber-400"><i class="fa-solid fa-pause mr-1"></i>PAUSE</button>
+          <button type="button" onclick="exportBulkResults()" class="bg-[#141b22] text-amber-400 border border-amber-500/40 px-3 py-1 font-bold hover:bg-amber-500 hover:text-black"><i class="fa-solid fa-download mr-1"></i>EXPORT CSV</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-12 gap-2 flex-1">
+        <div class="col-span-12 lg:col-span-4 bg-[#080c10] panel-border p-3 flex flex-col space-y-2 rounded-sm">
+          <span class="font-bold text-amber-400 text-xs">PASTE RECIPIENT LIST (ONE PER LINE)</span>
+          <textarea id="bulk-emails-input" class="w-full bg-[#0d1218] border border-slate-700 p-2 text-[10px] text-amber-300 font-mono flex-1 min-h-[180px] focus:border-amber-500 focus:outline-none resize-none" placeholder="Paste recipient emails here — one per line"></textarea>
+          
+          <div class="space-y-1 text-[10px]">
+            <div class="flex justify-between text-slate-400">
+              <span>VERIFICATION PROGRESS:</span>
+              <span id="bulk-progress-text" class="text-amber-400 font-bold">0% NOT STARTED</span>
+            </div>
+            <div class="w-full bg-slate-900 h-2 border border-slate-700 rounded-sm overflow-hidden">
+              <div id="bulk-progress-bar" class="bg-amber-500 h-full w-full transition-all duration-300"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-span-12 lg:col-span-8 bg-[#080c10] panel-border p-3 flex flex-col space-y-2 rounded-sm">
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 text-center text-[10px]">
+            <div class="bg-[#0d1218] p-1.5 border border-slate-800">TOTAL: <strong id="bulk-stat-total" class="text-white block text-xs">0</strong></div><div class="bg-[#0d1218] p-1.5 border border-slate-800">MX VALID: <strong id="bulk-stat-mx" class="text-cyan-300 block text-xs">0</strong></div><div class="bg-[#0d1218] p-1.5 border border-slate-800">MAILBOX UNKNOWN: <strong id="bulk-stat-unknown" class="text-amber-300 block text-xs">0</strong></div><div class="bg-[#0d1218] p-1.5 border border-slate-800">CONFIRMED: <strong id="bulk-stat-confirmed" class="text-emerald-300 block text-xs">0</strong></div>
+            <div class="bg-[#0d1218] p-1.5 border border-slate-800">SYNTAX VALID: <strong id="bulk-stat-syntax" class="text-emerald-400 block text-xs">0</strong></div>
+            <div class="bg-[#0d1218] p-1.5 border border-slate-800">INVALID: <strong id="bulk-stat-invalid" class="text-rose-400 block text-xs">0</strong></div>
+            <div class="bg-[#0d1218] p-1.5 border border-slate-800">RISK FLAGS: <strong id="bulk-stat-risky" class="text-amber-400 block text-xs">0</strong></div>
+            <div class="bg-[#0d1218] p-1.5 border border-slate-800">DISPOSABLE: <strong id="bulk-stat-disposable" class="text-cyan-400 block text-xs">0</strong></div>
+          </div>
+
+          <div class="border border-slate-800 flex-1 overflow-x-auto rounded">
+            <table class="w-full text-left text-[10px]">
+              <thead class="bg-[#11171d] text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="p-2">RECIPIENT EMAIL</th>
+                  <th class="p-2">SYNTAX</th>
+                  <th class="p-2">MX DNS</th>
+                  <th class="p-2">PROVIDER</th>
+                  <th class="p-2">MAILBOX</th>
+                  <th class="p-2">STATUS</th>
+                </tr>
+              </thead>
+              <tbody id="bulk-results-tbody" class="divide-y divide-slate-800/60 font-mono"><tr><td colspan="6" class="p-3 text-center text-slate-600">NO RESULTS — RUN START BATCH</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: ACTIVE ISSUE CENTER                                         -->
+    <!-- =================================================================== -->
+    <div id="view-issues" data-eg-view="issues" class="col-span-12 hidden flex-col space-y-2 overflow-y-auto">
+      <div class="bg-[#080c10] panel-border p-2 flex items-center justify-between rounded-sm">
+        <span class="amber-header px-2 py-0.5 text-xs font-bold">ISSUE CENTER & ROOT-CAUSE EVIDENCE DESK</span>
+        <span class="text-slate-400 text-[10px]">TOTAL OPEN ISSUES: <strong id="issue-count-label" class="text-slate-400">0 // RUN SCAN</strong></span>
+      </div>
+
+      <div id="issue-grid" class="grid grid-cols-12 gap-2 flex-1"><div class="col-span-12 p-4 text-slate-500">RUN A CAMPAIGN SCAN TO POPULATE ROOT-CAUSE EVIDENCE.</div></div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 4: GEMINI AI GROUNDED LABS                                     -->
+    <!-- =================================================================== -->
+    <div id="view-ai" data-eg-view="ai" class="col-span-12 hidden flex-col space-y-2 overflow-y-auto">
+      <div class="bg-[#080c10] panel-border p-2 flex flex-wrap items-center justify-between gap-2 rounded-sm">
+        <div class="flex items-center space-x-2">
+          <span class="amber-header px-2 py-0.5 text-xs font-bold">EMAILGUARD GROUNDED AI LABS</span>
+          <span class="text-slate-400 text-[10px]">MODE: <strong class="text-amber-400">LOCAL GROUNDED ADVISOR</strong> // NO EXTERNAL KEY REQUIRED</span>
+        </div>
+        
+        <div class="flex items-center space-x-1 text-[10px]">
+          <button type="button" id="aimode-chat" onclick="switchAIMode('chat')" class="amber-header px-2 py-0.5 font-bold">
+            <i class="fa-solid fa-message mr-1"></i>GROUNDED ADVISOR
+          </button>
+          <button type="button" id="aimode-copy" onclick="switchAIMode('copy')" class="bg-[#141b22] text-slate-300 border border-slate-700 px-2 py-0.5 font-bold hover:text-amber-400">
+            <i class="fa-solid fa-heading mr-1"></i>COPY EVALUATOR
+          </button>
+          
+          <button type="button" id="aimode-banner" onclick="switchAIMode('banner')" class="bg-[#141b22] text-slate-300 border border-slate-700 px-2 py-0.5 font-bold hover:text-amber-400">
+            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>BANNER GENERATOR
+          </button>
+          <button type="button" id="aimode-repair" onclick="switchAIMode('repair')" class="bg-[#141b22] text-slate-300 border border-slate-700 px-2 py-0.5 font-bold hover:text-amber-400">
+            <i class="fa-solid fa-wrench mr-1"></i>EML SANITIZER
+          </button>
+        </div>
+      </div>
+
+      <div id="ai-audio-player-bar" class="hidden bg-[#0a1017] border border-amber-500/50 p-2 flex items-center justify-between text-[10px] rounded-sm">
+        <div class="flex items-center space-x-3">
+          <div class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></div>
+          <span class="font-bold text-amber-400"><i class="fa-solid fa-circle-play mr-1"></i>AI SPOKEN BRIEFING:</span>
+          <span id="audio-status-text" class="text-slate-300 font-mono">Audio integration not configured.</span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <canvas id="audio-wave-canvas" width="120" height="24" class="bg-black border border-slate-800 rounded"></canvas>
+          <audio id="tts-audio-element" controls class="h-6 w-56 accent-amber-500 bg-[#0d1218] border border-slate-700 rounded"></audio>
+        </div>
+      </div>
+
+      <div id="aipanel-chat" class="grid grid-cols-12 gap-2 flex-1">
+        <div class="col-span-12 lg:col-span-4 bg-[#080c10] panel-border p-3 flex flex-col space-y-2.5 rounded-sm">
+          <span class="font-bold text-amber-400 text-xs">DIAGNOSTIC PROMPT ASSISTANT</span>
+          <div class="space-y-1.5">
+            <button type="button" onclick="setAIPrompt('Explain why tracking parameter sub1 missing in raw email causes dashboard click tracking failures.')" class="w-full text-left bg-[#0d1218] hover:bg-amber-500/10 border border-slate-800 p-2 text-[10px] text-slate-300 hover:text-amber-400 transition-all font-mono">
+              &gt; DIAGNOSE TRACKING PARAMETER MISMATCH
+            </button>
+            <button type="button" onclick="setAIPrompt('Research using Google search the latest Google & Yahoo deliverability bulk sender requirements for DMARC p=reject.')" class="w-full text-left bg-[#0d1218] hover:bg-amber-500/10 border border-slate-800 p-2 text-[10px] text-slate-300 hover:text-amber-400 transition-all font-mono">
+              &gt; GOOGLE/YAHOO BULK SENDER RULES (GROUNDED)
+            </button>
+          </div>
+
+          <div class="border-t border-slate-800 pt-2 space-y-1">
+            <label class="flex items-center space-x-2 text-[10px] text-amber-400 cursor-pointer">
+              <input type="checkbox" id="chk-grounding" checked class="accent-amber-500" />
+              <span class="font-bold"><i class="fa-solid fa-magnifying-glass mr-1"></i>Enable Google Search Grounding</span>
+            </label>
+          </div>
+
+          <div class="flex-1 flex flex-col justify-end space-y-1.5 pt-2">
+            <textarea id="ai-user-query" class="w-full bg-[#0d1218] border border-slate-700 p-2 text-[10px] text-amber-300 font-mono h-16 focus:border-amber-500 focus:outline-none resize-none" placeholder="Ask AI about deliverability, tracking parameter mapping..."></textarea>
+            <button type="button" onclick="sendAIQuery()" class="amber-header py-2 font-bold text-xs hover:bg-amber-400 transition-all">
+              <i class="fa-solid fa-paper-plane mr-1"></i>RUN GROUNDED ANALYSIS
+            </button>
+          </div>
+        </div>
+
+        <div class="col-span-12 lg:col-span-8 bg-[#080c10] panel-border p-3 flex flex-col space-y-2 rounded-sm">
+          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
+            <span class="font-bold text-slate-300 text-xs flex items-center gap-1.5">
+              <i class="fa-solid fa-terminal text-amber-400"></i>AI ADVISORY RESPONSE OUTPUT
+            </span>
+            <span id="ai-status-indicator" class="text-[9px] text-slate-500 font-mono">READY</span>
+          </div>
+          <div id="ai-response-box" class="flex-1 bg-[#050709] border border-slate-800 p-3 text-[11px] text-slate-200 font-mono overflow-y-auto leading-relaxed space-y-2 rounded">
+            <p class="text-amber-400 font-bold">&gt; EMAILGUARD GEMINI AI ADVISOR INITIALIZED.</p>
+            <p class="text-slate-400">Execute a 12-Stage Scanner check or ask any query above.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODALS SECTION -->
+  <div id="diagnostic-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-[#080c10] border border-amber-500/70 w-full max-w-2xl p-4 rounded shadow-2xl space-y-3">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <span id="modal-title" class="amber-header px-2 py-0.5 text-xs font-bold">DIAGNOSTIC DETAIL</span>
+        <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-rose-400 text-sm font-bold">× CLOSE</button>
+      </div>
+      <div id="modal-body" class="bg-[#050709] border border-slate-800 p-3 text-[10.5px] font-mono text-slate-200 max-h-96 overflow-y-auto space-y-2"></div>
+      <div class="flex justify-end pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeModal()" class="bg-[#141b22] text-slate-300 border border-slate-700 px-3 py-1 font-bold text-[10px] hover:text-amber-400">DISMISS</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-aifix" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-[#080c10] border border-amber-500 w-full max-w-2xl p-4 rounded shadow-2xl space-y-3">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <span id="aifix-modal-title" class="amber-header px-2 py-0.5 text-xs font-bold">AI CODE & DNS REMEDIATION</span>
+        <button type="button" onclick="closeAIFixModal()" class="text-slate-400 hover:text-rose-400 text-sm font-bold">× CLOSE</button>
+      </div>
+      <pre id="aifix-modal-code" class="bg-[#050709] border border-slate-800 p-3 text-[10.5px] font-mono text-emerald-400 max-h-96 overflow-y-auto whitespace-pre-wrap rounded"></pre>
+      <div class="flex justify-between items-center pt-2 border-t border-slate-800">
+        
+        <button type="button" onclick="closeAIFixModal()" class="bg-[#141b22] text-slate-300 border border-slate-700 px-3 py-1 font-bold text-[10px] hover:text-amber-400">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+
+  
+  <div id="advanced-test-modal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 z-50">
+    <div class="bg-[#080c10] border border-cyan-500/60 w-full max-w-5xl max-h-[94vh] flex flex-col rounded-sm shadow-2xl">
+      <div class="flex items-center justify-between p-3 border-b border-slate-800">
+        <span class="text-cyan-300 font-bold">ADVANCED SELF-TEST // CLIENT + API CONTRACT</span>
+        <button type="button" onclick="closeAdvancedTest()" class="text-slate-400 font-bold">× CLOSE</button>
+      </div>
+      <div id="advanced-test-status" class="p-3 text-slate-400">READY</div>
+      <div id="advanced-test-result" class="p-3 overflow-auto"></div>
+    </div>
+  </div>
+
+<!-- DOMAIN HYPER VIEW / DOMAIN SUMMARY -->
+  <div id="domain-hyper-modal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center p-2 md:p-3 z-50">
+    <div class="bg-[#070a0d] border border-cyan-500/60 w-full max-w-7xl rounded shadow-2xl modal-scroll">
+      <div class="sticky top-0 z-20 bg-[#080c10] border-b border-slate-800 p-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-cyan-300 font-bold text-sm"><i class="fa-solid fa-globe mr-2"></i>DOMAIN HYPER VIEW <span class="text-slate-600">/</span> DOMAIN SUMMARY</div>
+          <div id="domain-hyper-subtitle" class="text-slate-500 text-[10px] mt-1">Live DNS + TLS + HTTPS evidence. Green = verified, amber = warning, grey = not returned.</div>
+        </div>
+        <button type="button" onclick="closeDomainHyperView()" class="shrink-0 text-slate-400 hover:text-rose-400 font-bold">× CLOSE</button>
+      </div>
+      <div class="p-3 space-y-3 overflow-y-auto max-h-[calc(92vh-64px)]">
+        <div class="terminal-panel p-2.5">
+          <div class="flex flex-col lg:flex-row gap-2">
+            <div class="flex-1">
+              <label for="domain-hyper-input" class="block text-[9px] text-slate-500 mb-1">TARGET DOMAIN / URL</label>
+              <input id="domain-hyper-input" class="w-full p-2 text-[11px] text-cyan-300" placeholder="example.com / https://example.com" autocomplete="off" />
+            </div>
+            <div class="flex items-end gap-2">
+              <button type="button" onclick="runDomainHyperView()" class="amber-header px-4 py-2 font-bold text-[10px]"><i class="fa-solid fa-radar mr-1"></i>ANALYZE DOMAIN</button>
+              <button type="button" onclick="runDomainCmdCheck()" class="bg-[#101720] border border-cyan-500/60 text-cyan-300 px-4 py-2 font-bold text-[10px]"><i class="fa-solid fa-terminal mr-1"></i>CMD CHECK</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between mt-2 border-t border-slate-800 pt-2">
+            <span class="text-[9px] text-slate-500">STATUS</span><span id="domain-hyper-status" class="text-[10px] text-slate-400 font-bold">READY — ENTER A DOMAIN AND ANALYZE</span>
+          </div>
+        </div>
+        <div id="domain-hyper-content" class="space-y-3">
+          <div class="terminal-panel p-6 text-center text-slate-500">
+            <div class="text-cyan-400 font-bold text-xs mb-1">DOMAIN SUMMARY READY</div>
+            <div class="text-[10px]">No domain has been analyzed yet. Results will appear as readable evidence cards — not raw JSON.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADVANCED SETTINGS -->
+  <div id="settings-modal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 z-50">
+    <div class="bg-[#080c10] border border-amber-500/60 w-full max-w-5xl rounded shadow-2xl modal-scroll">
+      <div class="sticky top-0 z-10 bg-[#080c10] border-b border-slate-800 p-3 flex items-center justify-between">
+        <div><div class="text-amber-400 font-bold text-sm"><i class="fa-solid fa-sliders mr-2"></i>ADVANCED SCANNER SETTINGS</div><div class="text-slate-500 text-[10px] mt-1">Controls live diagnostics, evidence depth, display and scoring. Values are stored locally.</div></div>
+        <button type="button" onclick="closeSettings()" class="text-slate-400 hover:text-rose-400 font-bold">× CLOSE</button>
+      </div>
+      <div class="p-3 space-y-3">
+        <div class="settings-grid">
+          <div class="setting-card"><div class="text-amber-400 font-bold mb-2">SCAN PROFILE</div><select id="set-profile" aria-label="Scan profile" title="Scan profile" class="w-full p-2"><option value="balanced">BALANCED</option><option value="fast">FAST</option><option value="deep">DEEP</option></select><div class="text-slate-500 text-[9px] mt-1">Fast reduces network checks. Deep increases image/link inspection.</div></div>
+          <div class="setting-card"><div class="text-amber-400 font-bold mb-2">REQUEST TIMEOUT</div><select id="set-timeout" aria-label="Request timeout" title="Request timeout" class="w-full p-2"><option value="3000">3 seconds</option><option value="8000">8 seconds</option><option value="15000">15 seconds</option></select></div>
+          <div class="setting-card"><div class="text-amber-400 font-bold mb-2">MAX REDIRECTS</div><select id="set-redirects" aria-label="Maximum redirects" title="Maximum redirects" class="w-full p-2"><option value="3">3</option><option value="8">8</option><option value="15">15</option></select></div>
+          <div class="setting-card"><div class="text-amber-400 font-bold mb-2">MAX IMAGE CHECKS</div><select id="set-max-images" aria-label="Maximum image checks" title="Maximum image checks" class="w-full p-2"><option value="10">10</option><option value="40">40</option><option value="100">100</option></select></div>
+          <div class="setting-card"><div class="text-amber-400 font-bold mb-2">DISPLAY SCALE</div><select id="set-scale" aria-label="Display scale" title="Display scale" class="w-full p-2"><option value="compact">COMPACT</option><option value="normal">NORMAL</option><option value="large">LARGE</option></select></div>
+          <div class="setting-card"><div class="text-amber-400 font-bold mb-2">RESULT DISPLAY</div><div class="text-slate-300 text-sm">Evidence only</div><div class="text-slate-500 text-[9px] mt-1">Findings show observed evidence and status; the dashboard does not assign a numeric score.</div></div>
+        </div>
+        <div class="settings-grid">
+          <label class="setting-card flex items-start gap-2"><input id="set-live" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">LIVE NETWORK TESTS</b><br><span class="text-slate-500 text-[9px]">DNS, HTTP, TLS and redirects.</span></span></label>
+          <label class="setting-card flex items-start gap-2"><input id="set-images" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">VERIFY IMAGE ASSETS</b><br><span class="text-slate-500 text-[9px]">Probe image URLs and render visual previews.</span></span></label>
+          <label class="setting-card flex items-start gap-2"><input id="set-headers" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">SHOW HTTP EVIDENCE</b><br><span class="text-slate-500 text-[9px]">Expose server, content type, redirects and timing.</span></span></label>
+          <label class="setting-card flex items-start gap-2"><input id="set-autosave" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">SAVE LAST SCAN LOCALLY</b><br><span class="text-slate-500 text-[9px]">Stores scan JSON in this browser only.</span></span></label>
+          <label class="setting-card flex items-start gap-2"><input id="set-domain-cli" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">DOMAIN CMD / NETWORK CHECKS</b><br><span class="text-slate-500 text-[9px]">DNS, reverse DNS, HTTP, TLS, route and safe TCP connectivity checks.</span></span></label>
+          <label class="setting-card flex items-start gap-2"><input id="set-ports" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">TCP PORT CHECKS</b><br><span class="text-slate-500 text-[9px]">Checks 80, 443, 22 and 8080 for the analyzed public domain.</span></span></label>
+        </div>
+        <div class="setting-card"><div class="text-cyan-400 font-bold mb-2">DOMAIN INTELLIGENCE SOURCES</div><div class="text-slate-400 text-[10px]">Traffic rank, visitor estimates, backlinks, WHOIS, Safe Browsing, reputation and PageSpeed are intentionally <b>NOT FABRICATED</b>. Connect an approved external intelligence provider in a future integration layer.</div></div>
+        <div class="flex justify-between gap-2 pt-2 border-t border-slate-800"><button type="button" onclick="resetSettings()" class="bg-[#141b22] border border-slate-700 text-slate-300 px-3 py-2 font-bold">RESET DEFAULTS</button><div class="flex gap-2"><button type="button" onclick="closeSettings()" class="bg-[#141b22] border border-slate-700 text-slate-300 px-3 py-2 font-bold">CANCEL</button><button type="button" onclick="saveSettings()" class="amber-header px-4 py-2 font-bold">SAVE SETTINGS</button></div></div>
+      </div>
+    </div>
+  </div>
+
+
+<!-- SYSTEM TOOLS -->
+<div id="system-tools-modal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 z-50">
+  <div class="bg-[#080c10] border border-cyan-500/60 w-full max-w-6xl max-h-[94vh] flex flex-col rounded-sm shadow-2xl">
+    <div class="flex items-center justify-between gap-2 p-2 border-b border-slate-800">
+      <div><span class="amber-header px-2 py-0.5 text-xs font-bold">SYSTEM TOOLS // LIVE EVIDENCE</span><span class="ml-2 text-slate-500 text-[9px]">DNS / DNSSEC / HTTP / TLS / TCP / TRACE / REVERSE / CERT</span></div>
+      <button type="button" onclick="closeSystemTools()" class="text-slate-400 hover:text-rose-400 font-bold px-2">× CLOSE</button>
+    </div>
+    <div class="p-2 border-b border-slate-800 grid grid-cols-12 gap-2">
+      <input id="system-tool-target" class="col-span-12 md:col-span-7 bg-[#0d1218] border border-slate-700 p-2 text-[10px] text-cyan-300 font-mono" placeholder="example.com / https://example.com / IP">
+      <select id="system-tool-type" aria-label="System tool type" title="System tool type" class="col-span-6 md:col-span-3 bg-[#0d1218] border border-slate-700 p-2 text-[10px] text-amber-300">
+        <option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>NS</option><option>PTR</option><option>SOA</option><option>SRV</option><option>TXT</option><option>CAA</option><option>DS</option><option>DNSKEY</option><option>RRSIG</option><option>NSEC</option><option>NSEC3PARAM</option><option>IPSECKEY</option><option>TLSA</option><option>SVCB</option><option>HTTPS</option><option>NAPTR</option><option>HTTP</option><option>HTTPS_CHECK</option><option>TLS</option><option>TCP</option><option>PING</option><option>TRACE</option><option>REVERSE</option><option>CERT</option><option>WHOIS</option><option>BLACKLIST</option><option>ASN</option><option>ARIN</option><option>RDAP</option>
+      </select>
+      <button type="button" onclick="runSystemTool(document.getElementById('system-tool-type').value)" class="col-span-6 md:col-span-2 amber-header px-3 py-2 font-bold">RUN TOOL</button>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-6 gap-1 p-2 border-b border-slate-800">
+      <button type="button" onclick="runSystemTool('A')" class="tool-btn">A<small>IPv4</small></button>
+      <button type="button" onclick="runSystemTool('AAAA')" class="tool-btn">AAAA<small>IPv6</small></button>
+      <button type="button" onclick="runSystemTool('MX')" class="tool-btn">MX<small>MAIL</small></button>
+      <button type="button" onclick="runSystemTool('TXT')" class="tool-btn">TXT<small>SPF/TXT</small></button>
+      <button type="button" onclick="runSystemTool('TLS')" class="tool-btn">TLS<small>CERT</small></button>
+      <button type="button" onclick="runSystemTool('HTTP')" class="tool-btn">HTTP<small>WEB</small></button>
+      <button type="button" onclick="runSystemTool('TCP')" class="tool-btn">TCP<small>PORTS</small></button>
+      <button type="button" class="tool-btn" disabled title="Traceroute is not implemented in safe local mode">TRACE<small>NOT AVAILABLE</small></button>
+      <button type="button" onclick="runSystemTool('PTR')" class="tool-btn">PTR<small>REVERSE</small></button>
+      <button type="button" onclick="runDnsSuite()" class="tool-btn">DNSSEC<small>DNS SUITE</small></button>
+      <button type="button" onclick="runDnsSuite()" class="tool-btn">FULL DNS<small>ALL SUPPORTED</small></button>
+      <button type="button" onclick="runInfrastructureFromTool()" class="tool-btn">INFRA<small>DNS+HTTP+TLS</small></button>
+    </div>
+    <div id="system-tool-status" class="px-2 py-1 text-[9px] text-slate-500 border-b border-slate-800">READY</div>
+    <pre id="system-tool-result" class="m-2 p-3 flex-1 min-h-[260px] overflow-auto bg-[#050709] border border-slate-800 text-[10px] text-slate-300 font-mono whitespace-pre-wrap">SELECT A TOOL AND RUN IT.</pre>
+    <div class="px-2 pb-2 text-[9px] text-slate-500">DNS results are live resolver evidence. Empty record types mean NOT RETURNED, not automatically a failure. Redirect traces show every observed HTTP 3xx hop.</div>
+  </div>
+</div>
+<style>
+.tool-btn{background:#101720;border:1px solid #334155;color:#cbd5e1;padding:6px;font-weight:700;font-size:9px;text-align:left}.tool-btn:hover{border-color:#06b6d4;color:#67e8f9}.tool-btn small{display:block;color:#64748b;font-size:7px;margin-top:2px}
+.evidence-action{background:#101720;border:1px solid #334155;color:#67e8f9;padding:4px 7px;font:700 9px ui-monospace,monospace;cursor:pointer}.evidence-action:hover{border-color:#f59e0b;color:#fbbf24}.evidence-action:disabled{opacity:.55;cursor:wait}
+</style>
+
+
+<section id="v31-operations-console" class="mt-2 border border-slate-800 bg-[#071017]">
+  <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+    <div><span class="text-cyan-300 font-bold">V31 OPERATIONS / EVIDENCE CONSOLE</span><span class="ml-2 text-slate-500 text-[9px]">LIVE EVIDENCE • NO FABRICATED RESULTS</span></div>
+<span class="text-[9px] text-emerald-400">V31.2030.6</span>
+  </div>
+  <div class="grid grid-cols-12 gap-2 p-2">
+    <div class="col-span-12 lg:col-span-6 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">DNS PROVIDER COMPARISON</div>
+      <div class="grid grid-cols-12 gap-1">
+        <input id="v31-dns-target" aria-label="DNS comparison domain" class="col-span-8 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="example.com" />
+        <select id="v31-dns-type" aria-label="DNS record type" class="col-span-4 bg-[#0d1218] border border-slate-700 p-2 text-[10px]"><option>A</option><option>AAAA</option><option>MX</option><option>NS</option><option>SOA</option><option>TXT</option><option>CAA</option><option>DNSKEY</option></select>
+        <button type="button" class="evidence-action col-span-6" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;document.getElementById('system-tool-type').value=document.getElementById('v31-dns-type').value;runDnsCompare()">COMPARE LOCAL / GOOGLE / CLOUDFLARE</button>
+        <button type="button" class="evidence-action col-span-6" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;runDnsSuite()">RUN ALL DNS</button>
+      </div>
+    </div>
+    <div class="col-span-12 lg:col-span-6 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">SENDER IP HEALTH / PORT MATRIX</div>
+      <div class="grid grid-cols-12 gap-1">
+        <input id="v31-ip-target" aria-label="Sender IP" class="col-span-8 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="203.0.113.10" />
+        <button type="button" class="evidence-action col-span-4" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runIpHealth()">IP HEALTH</button>
+        <button type="button" class="evidence-action col-span-6" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runPortMatrix()">PORT MATRIX</button>
+        <button type="button" class="evidence-action col-span-6" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runTerminalEvidence('TCP25')">TERMINAL TCP 25</button>
+      </div>
+    </div>
+    <div class="col-span-12 lg:col-span-7 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">TERMINAL EVIDENCE / ALLOW-LISTED</div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-1">
+        <button type="button" class="tool-btn" onclick="runTerminalEvidence('A')">Resolve A<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="runTerminalEvidence('MX')">Resolve MX<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="runTerminalEvidence('TXT')">Resolve TXT<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="runTerminalEvidence('NSLOOKUP')">NSLOOKUP<small>ALL</small></button>
+        <button type="button" class="tool-btn" onclick="runTerminalEvidence('TCP443')">TCP 443<small>TEST-NET</small></button>
+        <button type="button" class="tool-btn" onclick="runTerminalEvidence('PING')">PING<small>4 PACKETS</small></button>
+        <button type="button" class="tool-btn" onclick="runTerminalEvidence('TRACE')">TRACE<small>TRACERT -D</small></button>
+      </div>
+    </div>
+    <div class="col-span-12 lg:col-span-5 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">GMAIL SEED HEALTH</div>
+      <div class="text-[9px] text-slate-400 mb-2">Mailbox placement requires an authorized Gmail API/IMAP connector.</div>
+      <button type="button" class="evidence-action" onclick="runSeedHealth()">CHECK CONNECTOR STATE</button>
+      <pre id="seed-health-result" class="mt-2 max-h-40 overflow-auto text-[9px] text-slate-400">NOT_TESTED</pre>
+    </div>
+    <div class="col-span-12 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">WARMUP MONITORING / PLANNING</div>
+      <div class="grid grid-cols-12 gap-1">
+        <input id="v31-warmup-ip" aria-label="Warmup sender IP" class="col-span-12 md:col-span-3 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Sender IP" />
+        <input id="v31-warmup-planned" aria-label="Planned volume" type="number" class="col-span-6 md:col-span-2 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Planned" />
+        <input id="v31-warmup-observed" aria-label="Observed volume" type="number" class="col-span-6 md:col-span-2 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Observed" />
+        <button type="button" class="evidence-action col-span-6 md:col-span-2" onclick="v31RecordWarmup()">RECORD OBSERVATION</button>
+        <button type="button" class="evidence-action col-span-6 md:col-span-3" onclick="v31LoadWarmup()">LOAD OBSERVATIONS</button>
+      </div>
+      <pre id="v31-warmup-result" class="mt-2 max-h-48 overflow-auto text-[9px] text-slate-400">NOT_TESTED</pre>
+    </div>
+  </div>
+</section>
+
+<script>
+async function v31RecordWarmup(){
+  const payload={senderIp:document.getElementById('v31-warmup-ip')?.value.trim()||'',plannedVolume:Number(document.getElementById('v31-warmup-planned')?.value||0),observedVolume:Number(document.getElementById('v31-warmup-observed')?.value||0),status:'OBSERVED'};
+  const r=await fetch('/api/warmup/monitor',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload)});const d=await r.json();document.getElementById('v31-warmup-result').textContent=JSON.stringify(d.ok?d.data:d,null,2);
+}
+async function v31LoadWarmup(){const r=await fetch('/api/warmup/monitor',{headers:{'Accept':'application/json'}});const d=await r.json();document.getElementById('v31-warmup-result').textContent=JSON.stringify(d.ok?d.data:d,null,2)}
+</script>
+<script src="./client.js?v=31.2030.6" defer></script>
+</body>
+</html>
+

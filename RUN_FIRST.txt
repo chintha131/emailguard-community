@@ -1,0 +1,10 @@
+EMAILGUARD V31.2030.6
+
+1. Extract this ZIP and open the folder containing package.json.
+2. Run powershell -File .\setup-auth.ps1 to create the local admin configuration.
+3. Add Google OAuth/Twilio credentials to the ignored .env file if you want those providers.
+4. Run npm.cmd install, npm.cmd run check, and npm.cmd run self-test.
+5. Run cmd /c start.bat and open http://127.0.0.1:8787/.
+
+Dashboard routes require sign-in. Provider credentials are not included. See AUTH_SETUP.md.
+

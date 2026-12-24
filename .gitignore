@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.emailguard-users*
+node_modules/
+*.log
+*.pem
+*.key
+*.sqlite*
+*.db
+*.eml
+!examples/sample.eml
+*.csv
+exports/
+coverage/

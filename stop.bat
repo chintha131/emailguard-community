@@ -1,0 +1,3 @@
+@echo off
+setlocal
+powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; try { $h=Invoke-RestMethod -Uri 'http://127.0.0.1:8787/api/health' -TimeoutSec 2 } catch { Write-Host 'No EmailGuard server responded on port 8787.'; exit 0 }; if (-not $h.ok -or $h.version -ne '31.2030.6') { Write-Host 'Port 8787 is not serving EmailGuard V31.2030.6; no process was stopped.'; exit 1 }; $c=Get-NetTCPConnection -LocalPort 8787 -State Listen | Select-Object -First 1; if (-not $c) { Write-Host 'No listener found.'; exit 0 }; Stop-Process -Id $c.OwningProcess -Force; Write-Host 'Stopped EmailGuard V31.2030.6.'"

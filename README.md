@@ -1,2 +1,46 @@
-# emailguard-community
-Local email campaign diagnostics for reviewing message headers, DNS evidence and delivery issues.
+# EmailGuard Community
+
+Review the evidence behind a delivery issue before changing a campaign. EmailGuard brings message headers, sender authentication, domain records and link checks into a local dashboard. It cannot determine why a recipient did not open a message.
+
+[Install](docs/INSTALL.md) · [Example email](examples/sample.eml) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## First investigation
+
+Use Node.js 24 and npm. The server uses built-in modules. Run these commands in the folder containing package.json.
+
+```sh
+npm run check
+npm run self-test
+npm start
+```
+
+Open [local sign-in](http://127.0.0.1:8787/login.html) and register a local user. Open the dashboard, paste the complete example email into the raw email input and run the scan. The synthetic header reports an SPF pass and no DKIM signature. The reserved domain has no production DNS records. Compare the header claim with what the tool can independently establish.
+
+Use only messages and domains you have permission to investigate. Diagnostics can contact DNS resolvers, web servers and third-party services. The interface loads some assets from public CDNs. Use redacted data.
+
+## How it works
+
+```mermaid
+flowchart TD
+  A[Browser dashboard] --> B[Loopback Node.js server]
+  B --> C[Session and role checks]
+  C --> D[Local account file]
+  C --> E[Message analysis]
+  C --> F[DNS and network checks]
+  E --> G[Findings and issue review]
+  F --> G
+```
+
+The landing page, sign-in, dashboard and issue center share one server. Sessions end on restart. Google and Twilio sign-in are optional. See [authentication setup](AUTH_SETUP.md).
+
+## Maintenance
+
+The community edition starts from application version 31.2030.6. See the [changelog](CHANGELOG.md). The npm private flag prevents accidental registry publication. Original project code is available under the [MIT license](LICENSE). External services and third-party assets retain their own terms.
+
+## Offline previews
+
+These static previews use local styles with scripts disabled and no customer data.
+
+![Landing page](docs/index.webp)
+
+![Empty investigation dashboard](docs/dashboard.webp)
