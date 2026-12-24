@@ -4,9 +4,16 @@ function cleanDomain(value){
  if(name.length>246 || !/\.(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(name)
  || /\.(localhost|local|internal|invalid|example|test|onion)$/.test(name)
  || !name.split('.').every(part=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part))){
-  throw Error('Enter a public domain such as example.com in each field. Use ASCII or punycode.')
+  throw Error('Enter a public domain such as example.com. Use ASCII or punycode.')
  }
  return name
+}
+function parseDomains(value){
+ const parts=value.trim().split(/[,;\s]+/).filter(Boolean)
+ if(!parts.length)throw Error('Enter a domain such as example.com.')
+ const domains=[...new Set(parts.map(cleanDomain))]
+ if(domains.length>2)throw Error('Check up to two different domains at a time.')
+ return domains
 }
 function summarize(kind,data){
  if(data.Status===3)return ['Name does not exist',[]]
@@ -27,7 +34,7 @@ async function queryRecord(domain,kind,signal){
   return [kind,name,...summarize(kind,await response.json())]
  }catch{return [kind,name,'Lookup unavailable · retry',[]]}
 }
-if(typeof module!=='undefined')module.exports={cleanDomain,summarize,queryRecord}
+if(typeof module!=='undefined')module.exports={parseDomains,cleanDomain,summarize,queryRecord}
 if(typeof document!=='undefined'){
  const form=document.querySelector('#lookup'),out=document.querySelector('#answers'),statusLine=document.querySelector('#progress')
  const submit=form.querySelector('.primary')
@@ -51,10 +58,7 @@ if(typeof document!=='undefined'){
   clear()
   let domains
   try{
-   const [a,b]=form.querySelectorAll('input')
-   domains=[cleanDomain(a.value)]
-   if(b.value.trim())domains.push(cleanDomain(b.value))
-   if(domains[0]===domains[1])throw Error('Choose two different domains or clear the second field.')
+   domains=parseDomains(form.querySelector('input').value)
   }catch(e){statusLine.textContent=e.message;return}
   const run=active=new AbortController()
   const timeout=setTimeout(()=>run.abort(),10000)
