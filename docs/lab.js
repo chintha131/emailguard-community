@@ -1,5 +1,6 @@
 const el=id=>document.getElementById(id)
 const hop=el('hop')
+const routes=['mismatch','forwarded','missing']
 let current
 function renderReport(){
  const {values}=reports(current.raw)[hop.selectedIndex]
@@ -21,6 +22,7 @@ function renderReport(){
 }
 function selectSample(i){
  current=samples[i]
+ el('share').href='#'+routes[i]
  for(const [j,button] of [...el('cases').children].entries())button.setAttribute('aria-pressed',String(i===j))
  el('number').textContent='CASE 0'+(i+1)+' / 03'
  el('subject').textContent=current.subject
@@ -34,7 +36,7 @@ samples.forEach((sample,i)=>{
  const button=document.createElement('button'),label=document.createElement('span')
  label.textContent='0'+(i+1)
  button.append(label,sample.title)
- button.onclick=()=>selectSample(i)
+ button.onclick=()=>{location.hash=routes[i]}
  el('cases').append(button)
 })
 hop.onchange=renderReport
@@ -45,4 +47,8 @@ el('download').onclick=()=>{
  a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-selectSample(0)
+function showRoute(){
+ selectSample(Math.max(0,routes.indexOf(location.hash.slice(1))))
+}
+window.addEventListener('hashchange',showRoute)
+showRoute()

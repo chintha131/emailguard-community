@@ -8,6 +8,18 @@ Review the evidence behind a delivery issue before changing a campaign. EmailGua
 
 [Install](docs/INSTALL.md) · [Example email](examples/sample.eml) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
+## Try a case or contribute
+
+| Question | Open a sample |
+| --- | --- |
+| Can SPF and DKIM pass while DMARC fails? | [Sender mismatch](https://chintha131.github.io/emailguard-community/#mismatch) |
+| Why did SPF change after forwarding? | [Forwarded mail](https://chintha131.github.io/emailguard-community/#forwarded) |
+| What if the receiver omitted a result? | [Missing evidence](https://chintha131.github.io/emailguard-community/#missing) |
+
+[Share feedback](https://github.com/chintha131/emailguard-community/issues/new?template=feedback.md) · [Good first issues](https://github.com/chintha131/emailguard-community/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [Help wanted](https://github.com/chintha131/emailguard-community/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
+
+If the examples helped you diagnose a problem, consider starring the repository or sharing a case link with a teammate. Please keep customer messages private.
+
 ## First investigation
 
 Use Node.js 24 and npm. The server uses built-in modules. Run these commands in the folder containing package.json.
