@@ -2,6 +2,8 @@
 
 [**Try the interactive demo**](https://chintha131.github.io/emailguard-community/) · [Report a problem](https://github.com/chintha131/emailguard-community/issues/new/choose)
 
+[Compare one or two public domains](https://chintha131.github.io/emailguard-community/#dns) for MX, SPF and DMARC records. Clicking Check DNS sends the queried names to Google Public DNS. Results show record presence at the queried names only. They do not verify a message, inherited policy or inbox placement.
+
 Start with **Forwarded mail**. Compare the relay and final receiver to see why SPF can fail while DMARC passes. The demo reads bundled synthetic headers in your browser. Download a sample to explore it in the local app.
 
 Review the evidence behind a delivery issue before changing a campaign. EmailGuard brings message headers, sender authentication, domain records and link checks into a local dashboard. It cannot determine why a recipient did not open a message.

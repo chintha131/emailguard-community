@@ -2,11 +2,19 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Explore three synthetic email investigations and trace SPF, DKIM and DMARC results back to the reporting mail server.">
 <title>EmailGuard Community · Email authentication lab</title>
-<link rel="stylesheet" href="lab.css"><script defer src="evidence.js"></script><script defer src="lab.js"></script></head>
+<link rel="stylesheet" href="lab.css"><script defer src="evidence.js"></script><script defer src="lab.js"></script><script defer src="dns.js"></script></head>
 <body><header><nav><a class="brand" href="./"><svg width="35" height="38" viewBox="0 0 36 40" aria-hidden="true"><path fill="#164de5" d="M1 1h34v18Q35 32 18 39 1 32 1 19Z"/><path fill="none" stroke="white" stroke-width="3" d="M7 11l11 9 11-9M10 22l8 6 8-6"/></svg>EmailGuard</a><a href="https://github.com/chintha131/emailguard-community">GitHub ↗</a><a class="primary" href="https://github.com/chintha131/emailguard-community/blob/main/docs/INSTALL.md">Install locally</a></nav></header>
-<main><div class="hero"><div><small>COMMUNITY EDITION &nbsp; / &nbsp; INTERACTIVE DEMO</small><h1>Why did this email<br>fail <em>authentication?</em></h1><p>Choose a sample message. Trace each result to the mail server that reported it and see what to check next.</p></div>
+<main><div class="hero"><div><small>COMMUNITY EDITION &nbsp; / &nbsp; INTERACTIVE DEMO</small><h1>Check your domain.<br><em>Trace an email.</em></h1><p>Compare public mail records or explore three sample messages to understand how authentication works.</p></div>
 <svg class="art" viewBox="0 0 380 200" aria-hidden="true"><defs><pattern id="p" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#b0c5eb"/></pattern></defs><rect width="380" height="200" fill="url(#p)"/><g transform="rotate(-9 200 100)"><rect x="105" y="46" width="180" height="120" rx="14" fill="#a9c5ff"/><rect x="105" y="37" width="180" height="120" rx="14" fill="#2057ee"/><path d="M107 147l88-72 88 72" fill="#4678ff"/><path d="M108 44l87 73 87-73" fill="#173fba"/><path d="M108 43l87 66 87-66" fill="#739fff"/></g><circle cx="271" cy="138" r="37" fill="#fff"/><circle cx="271" cy="138" r="30" fill="#08795d"/><path d="M257 137l10 11 19-21" stroke="white" stroke-width="6" fill="none"/></svg></div>
-<section><aside><small>SAMPLE INBOX</small><div id="cases"></div><p>Synthetic messages only. No uploads or live DNS lookups.</p></aside>
+<section id="dns"><small>LIVE DNS · UP TO TWO DOMAINS</small><h2>Compare mail records</h2>
+<form id="lookup" autocomplete="off">
+<label>Domain<input required placeholder="example.com" maxlength="254" spellcheck="false"></label>
+<label>Second domain (optional)<input placeholder="example.org" maxlength="254" spellcheck="false"></label>
+<button class="primary">Check DNS</button><button type="reset">Clear</button></form>
+<p>Check DNS sends the names to <a href="https://developers.google.com/speed/public-dns/docs/doh/json">Google Public DNS</a>. Use public domains only. No email addresses or URLs.</p>
+<div role="status" id="progress"></div><div id="answers"></div>
+<p>MX, SPF and DMARC are checked at the exact names shown. Message authentication needs email headers. DKIM also needs a selector.</p></section>
+<section><aside><small>SAMPLE INBOX</small><div id="cases"></div><p>Sample messages use bundled headers. Switching samples makes no DNS requests.</p></aside>
 <article aria-live="polite"><small id="number"></small><h2 id="subject"></h2><div id="sender"></div><label>Reporting server <select id="hop"></select></label><div id="cards"></div><div class="note"><strong id="finding"></strong><p id="action"></p></div>
 <details><summary>Inspect raw headers</summary><pre id="raw"></pre></details><button id="download">Download sample .eml ↓</button> <a id="share" href="#mismatch">Link to this sample</a></article></section>
 <section class="join"><div><small>BUILD WITH US</small><h2>Did the explanation help?</h2><p>Tell us what was confusing using the sample name only. Keep real email and customer data private.</p></div><div><a href="https://github.com/chintha131/emailguard-community/issues/new?template=feedback.md">Give feedback ↗</a><a href="https://github.com/chintha131/emailguard-community/issues/1">Try a first contribution ↗</a><a href="https://github.com/chintha131/emailguard-community">Star on GitHub if useful ☆</a></div></section>

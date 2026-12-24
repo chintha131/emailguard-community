@@ -2,3 +2,17 @@
 @media(max-width:760px){.art{display:none}section,footer{display:block}aside,article{padding:18px}nav{gap:10px;font-size:12px}.primary{padding:8px}.brand{font-size:17px;gap:4px}.brand svg{width:24px}.hero{padding:26px 0}#cards div{padding:8px}b{font-size:16px}footer a{display:block;margin-top:16px}select{margin:4px 0}#cases button{padding:9px}#cases{margin:8px 0}}
 .join{margin-top:24px;padding:26px;grid-template-columns:2fr 1fr;gap:20px;align-items:center}.join a{display:block;padding:6px 0;font-weight:bold}#share{display:inline-block;margin:10px 0 0 12px;text-decoration:underline}a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ab5200;outline-offset:3px}
 @media(max-width:760px){.join a:first-child{margin-top:16px}#share{margin-left:0;display:block}}
+#dns{display:block;padding:clamp(16px,3vw,32px);margin-bottom:26px}
+#lookup,#answers{display:flex;flex-wrap:wrap;align-items:end;gap:14px}
+#lookup label,#answers article{flex:1 1 240px;min-width:0;margin:12px 0 0}
+#lookup input,#lookup button{display:block;font:inherit;border:1px solid #bbcbe2;border-radius:9px;padding:0 14px;height:46px}
+#lookup input{margin-top:6px;width:100%;font-size:16px}
+#lookup .primary{border-color:#164de5;font-weight:bold}
+#lookup .primary:hover{background:#113bb3}
+#dns p{font-size:14px;margin-top:14px;max-width:none}
+#progress{color:#95421c;margin-top:10px}
+#answers{align-items:stretch;overflow-wrap:anywhere}
+#answers article{padding:18px;background:#f5f8fe;border-radius:12px}
+#answers h3{margin:0 0 12px}
+#answers details{border-top:1px solid #dbe4f4;padding:10px 0}
+#answers code{display:block;margin-top:6px;font-size:13px}
