@@ -1,6 +1,6 @@
 # Contributing
 
-[Browse open tasks](https://github.com/chintha131/emailguard-community/issues). For a first contribution, try the [glossary](https://github.com/chintha131/emailguard-community/issues/1) or [forwarding comparison](https://github.com/chintha131/emailguard-community/issues/2). Check for an existing PR and leave a comment describing your approach to avoid duplicate work. Demo-only edits need no account setup in EmailGuard and no API keys.
+[Browse open tasks](https://github.com/chintha131/emailguard-community/issues). Check for an existing PR and leave a comment describing your approach to avoid duplicate work. Demo-only edits need no account setup in EmailGuard and no API keys.
 
 Start with a reproducible issue. Include the Node version, OS, expected finding, actual finding and a synthetic example. For security concerns use SECURITY.md.
 

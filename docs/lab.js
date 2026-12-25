@@ -20,6 +20,39 @@ function renderReport(){
  el('finding').textContent=finding
  el('action').textContent=action
 }
+function compareServers(rows){
+ const box=el('comparison')
+ box.replaceChildren()
+ if(rows.length<2)return
+ const path=rows.slice().reverse()
+ const table=document.createElement('table')
+ table.createCaption().textContent='Authentication along the delivery path'
+ const header=table.createTHead().insertRow()
+ for(const name of ['Check',...path.map(r=>r.server)]){
+  const th=document.createElement('th')
+  th.scope='col'
+  th.textContent=name
+  header.append(th)
+ }
+ const body=table.createTBody()
+ const checks=['SPF','DKIM','DMARC']
+ checks.forEach((name,i)=>{
+  const row=body.insertRow()
+  const label=document.createElement('th')
+  label.scope='row'
+  label.textContent=name
+  row.append(label)
+  const values=path.map(r=>r.values[i])
+  if(new Set(values).size>1){
+   row.className='changed'
+   label.append(' • changed')
+  }
+  for(const value of values){
+   row.insertCell().textContent=value[0].toUpperCase()+value.slice(1)
+  }
+ })
+ box.append(table)
+}
 function selectSample(i){
  current=samples[i]
  el('share').href='#'+routes[i]
@@ -28,7 +61,9 @@ function selectSample(i){
  el('subject').textContent=current.subject
  el('sender').textContent=current.from
  el('raw').textContent=current.raw
- hop.replaceChildren(...reports(current.raw).map(r=>new Option(r.server)))
+ const rows=reports(current.raw)
+ compareServers(rows)
+ hop.replaceChildren(...rows.map(r=>new Option(r.server)))
  hop.selectedIndex=0
  renderReport()
 }

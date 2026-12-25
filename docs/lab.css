@@ -16,3 +16,13 @@
 #answers h3{margin:0 0 12px}
 #answers details{border-top:1px solid #dbe4f4;padding:10px 0}
 #answers code{display:block;margin-top:6px;font-size:13px}
+.terms{margin-top:12px;overflow-wrap:anywhere}
+.terms summary{padding:12px 0;color:#164de5;min-height:46px}
+.terms dt{font-weight:bold;margin-top:12px}
+.terms dd{margin:4px 0;color:#42546f}
+#comparison table{width:100%;table-layout:fixed;border-collapse:collapse;overflow-wrap:anywhere;font-size:14px}
+#comparison caption{text-align:left;font-weight:bold;padding:10px 0}
+#comparison th,#comparison td{padding:10px;text-align:left;border-bottom:1px solid #dce4ef}
+#comparison thead{background:#edf3ff}
+#comparison .changed{background:#fff5dc;color:#774100}
+@media(max-width:480px){#comparison table{font-size:13px}#comparison th,#comparison td{padding:8px 3px}#sender{overflow-wrap:anywhere}#hop{margin-left:0}}
