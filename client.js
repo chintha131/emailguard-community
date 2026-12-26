@@ -44,7 +44,7 @@
   window.openSystemTools=()=>{$('system-tools-modal')?.classList.remove('hidden');const t=$('system-tool-target');if(t&&!t.value)t.value=(($('expected-url-input')?.value||'').match(/https?:\/\/([^/]+)/i)||[])[1]||''};
   window.closeSystemTools=()=>{$('system-tools-modal')?.classList.add('hidden')};
   function resetEvidenceView(){
-    ['stage01-badge','stage02-badge','stage03-badge','stage04-badge','stage05-badge','stage06-badge','stage07-badge','stage08-badge','stage09-badge','stage10-badge','stage11-badge'].forEach(id=>text(id,'NOT_TESTED'));
+    ['stage01-badge','stage02-badge','stage03-badge','stage04-badge','stage05-badge','stage06-badge','stage07-badge','stage08-badge','stage09-badge','stage10-badge','stage11-badge','stage12-badge'].forEach(id=>text(id,'NOT_TESTED'));
     html('stage01-body','<div class="text-slate-500">Mailbox placement: NOT_TESTED — connect a real mailbox/IMAP/API provider to observe Inbox/Spam/Promotions placement.</div>');
     html('stage02-body','<div class="text-slate-500">No EML source loaded. MIME parsing has not run.</div>');
     html('stage03-body','<div class="text-slate-500">Authentication evidence will appear after a scan.</div>');
@@ -67,7 +67,10 @@ Content-Type: text/html; charset=utf-8
 
 <html><body><h1>Exclusive Summer Release</h1><a href="https://track.example.test/r/a92x?campaign_id=01a01e23&recipient_id=7092">Claim Offer Here</a><a href="https://promo.example.com/product">Product page</a><a href="https://brand.example/unsubscribe">Unsubscribe</a><img src="https://track.example.test/open/px99.gif" width="1" height="1" alt="" /></body></html>`;
     $('raw-email-input').value=raw;$('expected-url-input').value='https://brand.example/summer-sale?sub1=DEPLOY_VAR&campaign_id=01a01e23&recipient_id=7092';$('expected-landing-input').value='https://brand.example/summer-sale?sub1=DEPLOY_VAR&campaign_id=01a01e23&recipient_id=7092';notify('SAMPLE CAMPAIGN EML LOADED')};
-  window.clearScannerInputs=function(){['raw-email-input','expected-url-input','expected-landing-input','manual-pixel-input','test-recipient-input'].forEach(id=>{const e=$(id);if(e)e.value=''});state.currentScan=null;state.issues=[];renderInventory(null);notify('SCANNER INPUTS CLEARED')};
+  window.clearScannerInputs=function(){['raw-email-input','expected-url-input','expected-landing-input','manual-pixel-input','test-recipient-input'].forEach(id=>{const e=$(id);if(e)e.value=''});state.currentScan=null;state.issues=[];resetEvidenceView();
+    for(const id of ['stage08-landing-urls','stage05-tracking-url','param-raw-url','param-expected-url'])text(id,'');;$('mail-insights')?.remove();
+    for(const key of ['spf','dkim','dmarc','links','pixel','landing'])text('ticker-'+key,key.toUpperCase()+' · NOT TESTED');
+    renderIssueCenter([]);renderInventory(null);notify('SCANNER INPUTS CLEARED')};
 window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:'{}'})}finally{window.clearScannerInputs();state.activeTab='dashboard';state.activeAIMode='chat';sessionStorage.clear();location.assign('/login.html?loggedOut=1')}};
   window.openEvidenceUrl=u=>/^https?:\/\//i.test(u||'')&&window.open(u,'_blank','noopener,noreferrer');
   function renderInventory(d){
@@ -90,18 +93,23 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
   function formatForensicsTime(v){if(!v)return 'N/A';try{return new Date(v).toLocaleString(undefined,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}catch{return String(v)}}
   function forensicsSeverityClass(v){const x=String(v||'INFO').toUpperCase();return x==='CRITICAL'?'issue-critical':x==='WARNING'?'issue-warning':'issue-info'}
   function renderForensicsDashboard(d){
-    const m=d?.metrics||{};text('fm-campaigns',m.totalCampaigns??0);text('fm-domains',m.domainsAnalyzed??0);text('fm-emails',m.emailsScanned??0);text('fm-issues',m.issuesFound??0);text('fm-providers',m.providersDetected??0);text('fm-last',m.lastScan?formatForensicsTime(m.lastScan):'N/A');text('fm-last-detail',m.lastScan?'latest completed scan':'no scan loaded');
-    const recent=arr(d?.recent);html('forensics-recent',recent.length?`<table class="forensic-table"><thead><tr><th>DATE</th><th>NAME / DOMAIN</th><th>EMAILS</th><th>ISSUES</th><th>EVIDENCE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>${recent.map(x=>`<tr><td>${esc(formatForensicsTime(x.generatedAt))}</td><td><b>${esc(x.subject||'UNTITLED')}</b><br><span class="text-slate-500">${esc(x.domain||'NOT RETURNED')}</span></td><td>${esc(x.emailsScanned??0)}</td><td>${esc(x.issues??0)}</td><td class="score">${esc(x.status||'NOT_TESTED')}</td><td>${esc(x.status||'NOT_TESTED')}</td><td><button type="button" onclick="loadHistoricalScan(&quot;${esc(x.fingerprint||'')}&quot;)">LOAD</button></td></tr>`).join('')}</tbody></table>`:'<div class="forensic-empty"><i class="fa-regular fa-folder-open"></i><b>No campaign scans yet.</b><span>Run a campaign scan to populate this table.</span></div>');
+    const m=d?.metrics||{};
+    state.historyIssues=arr(d?.topIssues);
+    text('nav-issue-badge',d?m.issuesFound:'—');
+    text('fm-providers-detail',m.providersDetected?'connected integrations':'No private integrations configured');
+    if(state.activeTab==='issues') renderIssueCenter(state.issues);
+    text('fm-campaigns',m.totalCampaigns??0);text('fm-domains',m.domainsAnalyzed??0);text('fm-emails',m.emailsScanned??0);text('fm-issues',m.issuesFound??0);text('fm-providers',m.providersDetected??0);text('fm-last',m.lastScan?formatForensicsTime(m.lastScan):'N/A');text('fm-last-detail',m.lastScan?'latest completed scan':'no scan loaded');
+    const recent=arr(d?.recent);html('forensics-recent',recent.length?`<table class="forensic-table"><thead><tr><th>DATE</th><th>NAME / DOMAIN</th><th>EMAILS</th><th>ISSUES</th><th>EVIDENCE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>${recent.map(x=>`<tr><td>${esc(formatForensicsTime(x.generatedAt))}</td><td><b>${esc(x.subject||'UNTITLED')}</b><br><span class="text-slate-500">${esc(x.domain||'NOT RETURNED')}</span></td><td>${esc(x.emailsScanned??0)}</td><td>${esc(x.issues??0)}</td><td class="score">${['spf','dkim','dmarc'].map(k=>esc(k.toUpperCase()+' '+(x.authentication?.[k]||'NOT_TESTED'))).join('<br>')}</td><td>${esc(x.status||'NOT_TESTED')}</td><td><button type="button" onclick="loadHistoricalScan(&quot;${esc(x.fingerprint||'')}&quot;,&quot;${esc(x.scanId||'')}&quot;)">LOAD</button></td></tr>`).join('')}</tbody></table>`:'<div class="forensic-empty"><i class="fa-regular fa-folder-open"></i><b>No campaign scans yet.</b><span>Run a campaign scan to populate this table.</span></div>');
     const issues=arr(d?.topIssues);text('forensics-issue-state',`${m.issuesFound??0} ISSUES`);html('forensics-top-issues',issues.length?`<table class="forensic-table"><thead><tr><th>#</th><th>ISSUE</th><th>COUNT</th><th>SEVERITY</th></tr></thead><tbody>${issues.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.title||x.code||'UNKNOWN')}</b><br><span class="text-slate-500">${esc(x.code||'NO_CODE')}</span></td><td>${esc(x.count??0)}</td><td class="${forensicsSeverityClass(x.severity)}">${esc(x.severity||'INFO')}</td></tr>`).join('')}</tbody></table>`:'<div class="forensic-empty"><i class="fa-regular fa-file-lines"></i><b>No issues found yet.</b><span>Issues appear here only after real campaign scans.</span></div>');
     text('forensics-activity-state',recent.length?`${recent.length} RECENT SCAN(S)`:'NO ACTIVITY');
   }
-  async function refreshForensicsDashboard(){try{const [d,a]=await Promise.all([getApi('/api/forensics-dashboard'),api('/api/audit-log',{})]);renderForensicsDashboard(d);const items=arr(a.items).slice(-12).reverse();text('forensics-activity-state',items.length?`${items.length} RECENT EVENTS`:(d.metrics?.totalCampaigns?`${d.metrics.totalCampaigns} SCANS`:'NO ACTIVITY'));html('forensics-activity',items.length?items.map(x=>`${formatForensicsTime(x.at)}  ${x.action}`).join('\n'):(d.metrics?.totalCampaigns?'No audit events returned.':'No diagnostic activity recorded yet.'));return d}catch(e){renderForensicsDashboard(null);text('forensics-activity-state','BACKEND ERROR');html('forensics-activity',`Dashboard data unavailable: ${esc(e.message)}`);return null}}
+  async function refreshForensicsDashboard(){try{const [d,a]=await Promise.all([getApi('/api/forensics-dashboard'),getApi('/api/audit-log')]);renderForensicsDashboard(d);const items=arr(a.items).slice(-12).reverse();text('forensics-activity-state',items.length?`${items.length} RECENT EVENTS`:(d.metrics?.totalCampaigns?`${d.metrics.totalCampaigns} SCANS`:'NO ACTIVITY'));html('forensics-activity',items.length?items.map(x=>`${formatForensicsTime(x.at)}  ${x.action}`).join('\n'):(d.metrics?.totalCampaigns?'No audit events returned.':'No diagnostic activity recorded yet.'));return d}catch(e){renderForensicsDashboard(null);text('forensics-activity-state','BACKEND ERROR');html('forensics-activity',`Dashboard data unavailable: ${esc(e.message)}`);return null}}
   window.refreshForensicsDashboard=refreshForensicsDashboard;
   window.runNewCampaignScan=()=>{window.switchTab('scanner');setTimeout(()=>{$('raw-email-input')?.focus();$('raw-email-input')?.scrollIntoView({behavior:'smooth',block:'center'})},80)};
   window.showForensicsHelp=()=>{html('v30-output','EMAIL CAMPAIGN FORENSICS DASHBOARD\n\n• Counters are sourced from completed server-side scans.\n• Recent campaigns are stored in server memory and reset when the Node process restarts.\n• Issues are aggregated from actual scan issue objects.\n• Mailbox existence, inbox placement, opens and clicks are never inferred from MIME, pixels, MX or URL presence.\n• Provider count remains zero until a real provider integration exposes provider evidence.\n• RDAP/WHOIS and DNSBL show their actual provider/configuration state.');notify('FORENSICS HELP LOADED')};
   window.clearForensicsOutput=()=>{text('v30-output','No tool result loaded.')};
   window.dashboardAnalyzeTarget=async()=>{const target=String($('v30-target')?.value||'').trim();if(!target)return notify('ENTER DOMAIN OR IP FIRST',false);text('v30-output',`ANALYZING ${target}…`);try{const d=await api('/api/domain/summary',{domain:target,timeoutMs:state.settings.timeoutMs});text('v30-output',safeJson(d));notify('DOMAIN ANALYSIS COMPLETE')}catch(e){text('v30-output','ERROR\n'+e.message);notify('DOMAIN ANALYSIS FAILED',false)}};
-  window.loadHistoricalScan=async fp=>{if(!fp)return notify('SCAN FINGERPRINT NOT AVAILABLE',false);try{const d=await api('/api/scan-history/get',{fingerprint:fp});state.currentScan=d;state.issues=arr(d.issues);updateDashboard(d);renderScan(d);notify('HISTORICAL SCAN LOADED')}catch(e){notify('HISTORICAL SCAN LOAD FAILED: '+e.message,false)}};
+  window.loadHistoricalScan=async (fp,scanId)=>{if(!fp)return notify('SCAN FINGERPRINT NOT AVAILABLE',false);try{const d=await api('/api/scan-history/get',{fingerprint:fp,scanId});renderScan(d);window.switchTab("scanner");notify('HISTORICAL SCAN LOADED')}catch(e){notify('HISTORICAL SCAN LOAD FAILED: '+e.message,false)}};
   function renderScan(d){
     document.getElementById('mail-insights')?.remove()
     const evidence=d.authentication?.insights
@@ -139,6 +147,13 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
     html('stage01-body',`<div class="grid grid-cols-2 lg:grid-cols-4 gap-2"><div><span class="text-slate-500">RECIPIENT</span><div class="data-value break-all">${esc(d.message?.to||'—')}</div></div><div><span class="text-slate-500">MAILBOX PLACEMENT</span><div class="neutral-status">UNVERIFIED</div><small>Mailbox placement data is not connected to this scan.</small></div><div><span class="text-slate-500">EVENT DB</span><div class="neutral-status">UNVERIFIED</div><small>Event database is not connected.</small></div><div><span class="text-slate-500">SOURCE</span><div class="text-emerald-400">PARSED</div></div></div>`);
     html('stage02-body',`<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${metric('FROM',d.message?.from||'—')}${metric('TO',d.message?.to||'—')}${metric('SUBJECT',d.message?.subject||'—')}${metric('MESSAGE-ID',d.message?.messageId||'—')}</div><div class="mt-2">${pre({mime:d.mime,content:d.content})}</div>`);
     html('stage03-body',pre(a));
+    const stageStates=['PARSED',[a.spf,a.dkim,a.dmarc].filter(x=>x&&!['NOT_TESTED','UNKNOWN','NONE'].includes(String(x).toUpperCase())).length+' / 3 REPORTED',
+      d.mime?.htmlPresent?s.imagesFound??arr(t.images).length:'NO HTML', (s.linksFound??0)+' LINKS',
+      t.actualTrackingUrl?'URL FOUND':'NOT TESTED',arr(d.domains).length+' DOMAINS',
+      dg.landingHttp?.finalStatus??dg.landingHttp?.status??'NOT TESTED',arr(d.issues).length+' FINDINGS',
+      d.generatedAt?'RECORDED':'NOT TESTED',h.status||'NOT TESTED','READY'];
+    stageStates.forEach((v,i)=>text('stage'+String(i+2).padStart(2,'0')+'-badge',v));
+
     const imgs=arr(t.images),px=arr(t.pixels),possible=arr(t.possiblePixels);const htmlReady=!!d.mime?.htmlPresent;const imgState=htmlReady?String(imgs.length):'NOT_TESTED';const pxState=htmlReady?String(px.length):'NOT_TESTED';const possibleState=htmlReady?String(possible.length):'NOT_TESTED';html('stage04-summary',`<div class="grid grid-cols-2 lg:grid-cols-6 gap-2">${metric('ALL IMAGES',imgState)}${metric('TRACKING PIXELS',pxState)}${metric('POSSIBLE PIXELS',possibleState)}${metric('REMOTE',htmlReady?imgs.filter(x=>x.source==='remote').length:'NOT_TESTED')}${metric('CLICKABLE LINKS',htmlReady?(s.linksFound??0):'NOT_TESTED')}${metric('UNSUBSCRIBE',s.unsubscribeFound??0)}</div>`);html('stage04-images',imagesHTML(imgs,dg.imageChecks));html('stage04-content-summary',`<div class="text-slate-300">${esc(arr(d.content?.hrefs).length)} href(s) // ${esc(arr(d.content?.forms).length)} form(s) // ${esc(arr(d.content?.scripts).length)} script reference(s) // ${esc(arr(d.content?.cssLinks).length)} CSS link(s)</div>`);html('stage04-content-details',pre({unsubscribe:d.content?.unsubscribe,plainUrls:d.content?.plainUrls}));
     html('stage05-body',trackingHTML(t,dg));text('stage05-tracking-url',t.actualTrackingUrl||'NOT FOUND');html('stage06-body',parameterHTML(t));text('param-raw-url',t.actualTrackingUrl||'NOT FOUND');text('param-expected-url',$('expected-url-input')?.value||'NOT PROVIDED');html('param-audit-tbody',parameterRows(t.parameterComparison));
     html('stage07-body',domainsHTML(d.domains));html('stage08-body',landingHTML(t,dg));html('stage08-landing-urls',pre({rawLandingUrl:t.rawLandingUrl,finalLandingUrl:t.finalLandingUrl,landingEvidence:t.landingEvidence}));html('stage09-body',correlationHTML(d));html('stage10-body',timelineHTML(d));html('stage11-body',summaryHTML(d));renderIssueCenter(d.issues);renderInventory(d);injectCompareButton();
@@ -265,7 +280,10 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
     <div class="mt-2"><div class="url-evidence"><div class="url-evidence-label">EVIDENCE RULE</div><div class="url-evidence-value">Scores use available scan evidence. Untested mailbox placement and external intelligence are not treated as confirmed failures.</div></div></div>
     <details class="mt-2"><summary>ROOT CAUSE RAW EVIDENCE</summary>${pre(h)}</details>`;
   }
-function renderIssueCenter(issues){state.issues=arr(issues);const root=$('issue-grid');if(!root)return;text('issue-count-label',`${state.issues.filter(x=>['CRITICAL','WARNING'].includes(x.severity)).length} ACTIONABLE ISSUE(S)`);text('nav-issue-badge',String(state.issues.filter(x=>['CRITICAL','WARNING'].includes(x.severity)).length));root.innerHTML=state.issues.length?state.issues.map((x,i)=>`<div class="col-span-12 lg:col-span-6 bg-[#080c10] panel-border p-3 space-y-2 border-l-4 ${x.severity==='CRITICAL'?'border-l-rose-500':'border-l-amber-500'}"><b class="${x.severity==='CRITICAL'?'text-rose-400':'text-amber-400'}">[${esc(x.severity)}] ${esc(x.title)}</b><div class="bg-[#0d1218] border border-slate-800 p-2 text-[9.5px] break-all">${esc(typeof x.evidence==='string'?x.evidence:safeJson(x.evidence))}</div><button type="button" class="evidence-action" data-issue-index="${i}">VIEW EVIDENCE</button></div>`).join(''):'<div class="col-span-12 p-4 text-center text-slate-500">NO OPEN ISSUES.</div>'}
+function renderIssueCenter(issues){state.issues=arr(issues);const root=$('issue-grid');if(!root)return;const history=arr(state.historyIssues);
+  text('issue-count-label',history.reduce((n,x)=>n+x.count,0)+' across history · '+state.issues.length+' in selected scan');
+  html('issue-history',history.map(x=>`<div><b>${esc(x.count)} ×</b> ${esc(x.title)} · ${esc(x.severity)}</div>`).join(''));
+  root.innerHTML=state.issues.length?state.issues.map((x,i)=>`<div class="col-span-12 lg:col-span-6 bg-[#080c10] panel-border p-3 space-y-2 border-l-4 ${x.severity==='CRITICAL'?'border-l-rose-500':'border-l-amber-500'}"><b class="${x.severity==='CRITICAL'?'text-rose-400':'text-amber-400'}">[${esc(x.severity)}] ${esc(x.title)}</b><div class="bg-[#0d1218] border border-slate-800 p-2 text-[9.5px] break-all">${esc(typeof x.evidence==='string'?x.evidence:safeJson(x.evidence))}</div><button type="button" class="evidence-action" data-issue-index="${i}">VIEW EVIDENCE</button></div>`).join(''):'<div class="col-span-12 p-4 text-center text-slate-500">NO OPEN ISSUES.</div>'}
   window.openIssueEvidence=i=>{const x=state.issues[Number(i)];if(!x)return notify('ISSUE EVIDENCE NOT FOUND',false);$('modal-title').textContent=`ISSUE #${Number(i)+1} // ${x.code||'EVIDENCE'}`;html('modal-body',`<b>SEVERITY</b><div>${esc(x.severity)}</div><b>FINDING</b><div>${esc(x.title)}</div><b>EVIDENCE</b>${pre(x.evidence)}`);$('diagnostic-modal')?.classList.remove('hidden')};
   function domainOfClient(u){try{return new URL(u).hostname}catch{return ''}}
   function ensureDrawer(){if($('eg-investigation-drawer'))return;const d=document.createElement('aside');d.id='eg-investigation-drawer';d.className='eg-drawer hidden';d.innerHTML=`<div class="eg-drawer-backdrop" data-close-drawer></div><div class="eg-drawer-panel"><div class="eg-drawer-head"><div><div id="eg-drawer-kicker" class="text-cyan-400 text-[9px] font-bold">LINK INVESTIGATION</div><h2 id="eg-drawer-title" class="text-amber-400 text-sm font-bold">Investigation</h2></div><button type="button" class="drawer-close" data-close-drawer>×</button></div><div id="eg-drawer-body" class="eg-drawer-body"></div></div>`;document.body.appendChild(d)}
@@ -280,7 +298,14 @@ function renderIssueCenter(issues){state.issues=arr(issues);const root=$('issue-
   window.copyValue=async v=>{try{await navigator.clipboard.writeText(String(v||''));notify('COPIED')}catch{notify('CLIPBOARD PERMISSION DENIED',false)}};
   window.rerunEvidence=()=>window.runCampaignScan();
   window.exportDiagnosticJSON=()=>{if(!state.currentScan)return notify('RUN A SCAN FIRST',false);download('emailguard-scan-v20.json',JSON.stringify(state.currentScan,null,2),'application/json')};
-  window.exportDiagnosticPDF=()=>{if(!state.currentScan)return notify('RUN A SCAN FIRST',false);const old=document.title;document.title='EMAILGUARD DIAGNOSTIC REPORT';window.print();document.title=old};
+  window.exportDiagnosticPDF=()=>{if(!state.currentScan)return notify('RUN A SCAN FIRST',false);const d=state.currentScan,a=d.authentication||{},report=document.createElement('pre');
+    report.id='eg-print';
+    report.textContent=['EmailGuard · Campaign report', d.generatedAt, d.message?.subject, d.health?.status,
+      'Reported SPF: '+a.spf+' | DKIM: '+a.dkim+' | DMARC: '+a.dmarc,
+      'Findings ('+arr(d.issues).length+')',...arr(d.issues).map(x=>x.severity+' · '+x.title+'\n'+safeJson(x.evidence)),
+      'Scan summary',safeJson(d.summary),'Authentication details',safeJson(a.insights||{})].join('\n\n');
+    document.body.append(report);
+    try{window.print()}finally{report.remove()}};
   window.exportDiagnosticCSV=()=>{if(!state.currentScan)return notify('RUN A SCAN FIRST',false);const rows=[['severity','code','title','evidence'],...state.issues.map(x=>[x.severity,x.code,x.title,safeJson(x.evidence)])];download('emailguard-issues-v20.csv',rows.map(r=>r.map(csv).join('\n')).join('\n'),'text/csv')};
   function csv(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
   function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);notify('EXPORTED '+name)}
@@ -308,7 +333,7 @@ window.runDomainHyperView=async()=>{const d=String($('domain-hyper-input')?.valu
     text('advanced-test-status','RUNNING SYSTEM SELF TEST...');
     const tests=[]; const add=(name,ok,detail)=>tests.push([name,!!ok,String(detail??'')]);
     try{
-      const h=await health(); add('GET /api/health',!!h,h?`V${h.version}`:'unavailable');
+      const h=await health(); add('GET /api/health',!!h,h?`V${h.version||VERSION}`:'unavailable');
       const sample=`From: a@example.com
 To: b@example.com
 Subject: test
@@ -316,12 +341,12 @@ Authentication-Results: mx; spf=pass; dkim=pass; dmarc=pass
 Content-Type: text/html
 
 <a href="https://example.com/click?id=1">Click</a><a href="https://example.com/unsubscribe">Unsubscribe</a><img src="https://example.com/open.gif" width="1" height="1">`;
-      const r=await api('/api/campaign/scan',{rawEmail:sample,live:false,settings:{...state.settings,live:false}});
-      add('POST /api/scan',!!r,`links=${r.summary?.linksFound??0} tracking=${r.summary?.trackingUrlsFound??0} pixels=${r.summary?.pixelsFound??0}`);
+      const r=await api('/api/campaign/scan',{rawEmail:sample,selfTest:true,live:false,settings:{...state.settings,live:false}});
+      add('POST /api/campaign/scan',!!r,`links=${r.summary?.linksFound??0} tracking=${r.summary?.trackingUrlsFound??0} pixels=${r.summary?.pixelsFound??0}`);
       const c=await api('/api/compare-emails',{emailA:sample,emailB:sample.replace('Subject: test','Subject: test B')});
       add('POST /api/compare-emails',!!c,'comparison response received');
       const b=await api('/api/bulk/verify',{emails:['not-an-email','user@example.com']});
-      add('POST /api/verify-bulk',Array.isArray(b.results),`${b.results?.length??0} results`);
+      add('POST /api/bulk/verify',Array.isArray(b.results),`${b.results?.length??0} results`);
       const protectedUnsub=await api('/api/link-test',{url:'https://example.com/unsubscribe'});
       add('Unsubscribe protection',protectedUnsub?.blocked===true,protectedUnsub?.reason||protectedUnsub?.status);
       const required=['runCampaignScan','startBulkVerification','openDomainHyperView','openSystemTools','runDnsSuite','runInfrastructureFromTool','exportDiagnosticJSON','exportDiagnosticCSV','exportDiagnosticPDF','sendAIQuery','saveSettings'];
@@ -353,9 +378,9 @@ Content-Type: text/html
   document.addEventListener('keydown',e=>{if(e.key==='Escape')['diagnostic-modal','modal-aifix','domain-hyper-modal','settings-modal','system-tools-modal','advanced-test-modal'].forEach(id=>$(id)?.classList.add('hidden'))});
   window.v30Out=(v)=>{const e=$('v30-output');if(e)e.textContent=typeof v==='string'?v:safeJson(v);};
   window.v30Capabilities=async()=>{try{v30Out(await api('/api/capabilities',{}))}catch(e){v30Out({state:'ERROR',error:e.message})}};
-  window.v30History=async()=>{try{const r=await getApi('/api/scan-history');v30Out(r);await refreshForensicsDashboard()}catch(e){v30Out({state:'ERROR',error:e.message})}};
+  window.v30History=async()=>{try{const r=await getApi('/api/history');v30Out(r);await refreshForensicsDashboard()}catch(e){v30Out({state:'ERROR',error:e.message})}};
   window.v30Graph=async()=>{if(!state.currentScan)return notify('RUN A SCAN FIRST',false);try{v30Out(await api('/api/evidence-graph',{scan:state.currentScan}))}catch(e){v30Out({state:'ERROR',error:e.message})}};
-  window.v30AuditLog=async()=>{try{const r=await api('/api/audit-log',{});v30Out(r);html('forensics-activity',arr(r.items).slice(-12).reverse().map(x=>`${formatForensicsTime(x.at)}  ${x.action}`).join('\n')||'No audit activity recorded.')}catch(e){v30Out({state:'ERROR',error:e.message})}};
+  window.v30AuditLog=async()=>{try{const r=await getApi('/api/audit-log');v30Out(r);html('forensics-activity',arr(r.items).slice(-12).reverse().map(x=>`${formatForensicsTime(x.at)}  ${x.action}`).join('\n')||'No audit activity recorded.')}catch(e){v30Out({state:'ERROR',error:e.message})}};
   window.v30Providers=async()=>{try{v30Out(await api('/api/provider-status',{}))}catch(e){v30Out({state:'ERROR',error:e.message})}};
   window.v30Target=()=>String($('v30-target')?.value||$('system-tool-target')?.value||'').trim();
   window.v30RDAP=async()=>{const target=v30Target();if(!target)return notify('ENTER DOMAIN FIRST',false);try{v30Out(await api('/api/rdap',{target,timeoutMs:state.settings.timeoutMs}))}catch(e){v30Out({state:'ERROR',error:e.message})}};
@@ -364,14 +389,23 @@ Content-Type: text/html
   window.v30CampaignCompare=async()=>{try{const raw=String($('v30-campaign-input')?.value||'').trim();if(!raw)return notify('PASTE A JSON ARRAY OF SCAN OBJECTS FIRST',false);const scans=JSON.parse(raw);if(!Array.isArray(scans)||scans.length<2)return notify('CAMPAIGN COMPARISON NEEDS AT LEAST TWO SCAN OBJECTS',false);v30Out(await api('/api/campaign-compare',{scans}))}catch(e){v30Out({state:'ERROR',error:e.message})}};
   window.runSystemTool=async type=>{const target=String($('system-tool-target')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);text('system-tool-status',`RUNNING ${type}`);try{const d=await api('/api/domain/tool',{type,target,timeoutMs:state.settings.timeoutMs});text('system-tool-status',`${type} // ${d.status||'COMPLETE'}`);text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status',`${type} // FAILED`);text('system-tool-result','ERROR\n'+e.message)}};
   window.runCampaignScanV30=window.runCampaignScan;
-  function setup(){ensureDrawer();loadSettings();resetEvidenceView();window.switchTab('dashboard');window.switchAIMode('chat');document.querySelectorAll('button:not([type])').forEach(b=>b.type='button');health();refreshForensicsDashboard();setInterval(health,10000);setInterval(refreshForensicsDashboard,15000);renderInventory(null);notify(`EMAILGUARD V${VERSION} READY — API SELF-CHECK ENABLED`)}
+  function setup(){ensureDrawer();
+    $('view-dashboard').append($('v31-operations-console'));
+    getApi('/api/capabilities').then(c=>{
+      if(c.tools?.terminal===false){
+        const tools=$('v31-operations-console').querySelectorAll('button[onclick*="runTerminalEvidence"]');
+        tools.forEach(b=>{b.disabled=true;b.title='Requires the Windows desktop server';b.style.opacity='.55'});
+        text('terminal-heading','TERMINAL · WINDOWS ONLY · UNAVAILABLE ON THIS SERVER');
+      }
+    }).catch(()=>notify('Tool availability unknown',false));
+    loadSettings();resetEvidenceView();window.switchTab('dashboard');window.switchAIMode('chat');document.querySelectorAll('button:not([type])').forEach(b=>b.type='button');health();refreshForensicsDashboard();setInterval(health,10000);setInterval(refreshForensicsDashboard,15000);renderInventory(null);notify(`EMAILGUARD V${VERSION} READY — API SELF-CHECK ENABLED`)}
   window.copySelectedText=async()=>{const s=window.getSelection?.()?.toString()||'';if(!s.trim())return notify('SELECT TEXT FIRST',false);try{await navigator.clipboard.writeText(s);notify('SELECTED TEXT COPIED')}catch{notify('CLIPBOARD PERMISSION DENIED',false)}};
   window.EGClient={state,health,renderScan};
 
   window.runDnsCompare=async()=>{const target=String($('system-tool-target')?.value||$('domain-hyper-input')?.value||'').trim();const type=String($('system-tool-type')?.value||'A').trim().toUpperCase();if(!target)return notify('ENTER TARGET FIRST',false);text('system-tool-status','DNS PROVIDER COMPARISON');try{const d=await api('/api/domain/dns/compare',{domain:target,type});text('system-tool-status',`DNS COMPARE // ${d.consensus||'INCONCLUSIVE'}`);text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','DNS COMPARE // ERROR');text('system-tool-result','ERROR\n'+e.message)}};
   window.runIpHealth=async()=>{const target=String($('system-tool-target')?.value||'').trim();if(!target)return notify('ENTER PUBLIC IP FIRST',false);try{const d=await api('/api/ip/health',{target});text('system-tool-status','IP HEALTH // COMPLETE');text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','IP HEALTH // ERROR');text('system-tool-result','ERROR\n'+e.message)}};
   window.runPortMatrix=async()=>{const target=String($('system-tool-target')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);try{const d=await api('/api/ip/ports',{target,ports:[25,80,443,465,587,2525]});text('system-tool-status','PORT MATRIX // COMPLETE');text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','PORT MATRIX // ERROR');text('system-tool-result','ERROR\n'+e.message)}};
-  window.runTerminalEvidence=async(kind)=>{const target=String($('system-tool-target')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);try{const d=await api('/api/terminal/check',{kind,target});text('system-tool-status',`TERMINAL // ${d.status||'UNKNOWN'}`);text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','TERMINAL // ERROR');text('system-tool-result','ERROR\n'+e.message)}};
+  window.runTerminalEvidence=async(kind,source)=>{const target=String($(source||'system-tool-target')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);try{const d=await api('/api/terminal/check',{kind,target});text('system-tool-status',`TERMINAL // ${d.status||'UNKNOWN'}`);text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','TERMINAL // ERROR');text('system-tool-result','ERROR\n'+e.message)}};
   window.runSeedHealth=async()=>{try{const d=await getApi('/api/seed/health');text('seed-health-result',safeJson(d));}catch(e){text('seed-health-result','ERROR\n'+e.message)}};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setup,{once:true}); else setup();
   window.addEventListener('error',e=>notify('CLIENT ERROR: '+e.message,false));

@@ -65,8 +65,17 @@ async function main(){
   const bad=await request('POST','/api/link/check',{url:'http://127.0.0.1:8787/'});add('SSRF localhost blocked',bad.json?.data?.result?.http?.status==='FAIL' && /Private\/reserved IP target blocked/i.test(String(bad.json?.data?.result?.http?.error||'')),JSON.stringify(bad.json));
   const scan=await request('POST','/api/campaign/scan',{rawEmail:'From: sender@example.com\r\nTo: test@example.com\r\nSubject: Self Test\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nhello'});add('campaign scan envelope',scan.status===200&&scan.json?.ok===true&&scan.json?.data?.message?.subject==='Self Test',JSON.stringify(scan.json?.errors||[]));
   const sample='From: sender@example.com\r\nSubject: $0 down housing offer\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary="egtest"\r\n\r\n--egtest\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<p>Caf=C3=A9; $0 down government-owned homes.</p><a href="https://click.example.test/l/opaque-token">View offer</a><a href="mailto:info@example.test">email</a><img src="https://click.example.test/o/id?image=.gif" width="10" height="1">\r\n--egtest--';
+  const historyBefore=(await request('GET','/api/forensics-dashboard')).json;
+  await request('POST','/api/campaign/scan',{rawEmail:sample,selfTest:true,live:false});
+  const historyAfter=(await request('GET','/api/forensics-dashboard')).json;
+  add('Self-test leaves campaign metrics unchanged',!!historyBefore.metrics&&JSON.stringify(historyBefore.metrics)===JSON.stringify(historyAfter.metrics));
   const analyzed=await request('POST','/api/campaign/scan',{rawEmail:sample});const ad=analyzed.json?.data;
-  add("campaign authentication insights",ad?.authentication?.insights?.schemaVersion===1 && ad.authentication.insights.verified===false);
+  const history=(await request('GET','/api/forensics-dashboard')).json;
+  add('History includes authentication evidence',history.recent[0].authentication.spf===ad.authentication.spf);
+  add('Issue groups match total',history.topIssues.reduce((n,i)=>n+i.count,0)===history.metrics.issuesFound);
+  const saved=await request('POST','/api/scan-history/get',{scanId:ad.scanId});
+  add('Load exact saved scan',!!ad.scanId&&saved.json.scanId===ad.scanId);
+  add("campaign authentication insights" ,ad?.authentication?.insights?.schemaVersion===1 && ad.authentication.insights.verified===false);
   add('quoted-printable UTF-8 decoded',ad?.mime?.tree?.parts?.[0]?.body?.includes('Café'),JSON.stringify(ad?.mime?.tree?.parts?.[0]?.body||''));
   add('mailto links excluded from malformed URL findings',(ad?.summary?.malformedUrls||0)===0,JSON.stringify(ad?.summary?.malformedUrls));
   add('opaque /l/ redirect classified as tracking',ad?.summary?.trackingUrlsFound===1,JSON.stringify(ad?.summary?.linkCounts));

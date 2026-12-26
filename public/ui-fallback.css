@@ -91,3 +91,52 @@ main{display:block!important;width:100%!important;min-height:0!important;flex:1 
 @media(max-width:700px){.image-card-top,.compare-grid{display:block}.preview-shell{width:100%;min-width:0;height:160px;margin-bottom:8px}.drawer-grid{grid-template-columns:1fr}.eg-drawer-panel{width:100%}}
 @media print{body{background:white!important;color:black!important}.eg-drawer,.eg-modal,button{display:none!important}.cmd-block{max-height:none!important;color:#111!important}.panel-border,.metric-card,.image-card{break-inside:avoid}}
 
+
+/* Urban Nocturne · shared dashboard and tools */
+html.dark body{--ink:#141414;--line:#444444;--muted:#979797;--copy:#d6d6d6;--accent:#e2e800;color-scheme:dark;background:var(--ink)!important;color:var(--copy)!important;accent-color:var(--accent)}
+html.dark body :is(main,header,nav,section,article,div,pre,table,th,td,textarea,input,select,button,details,summary,span,a,b,small,strong,h1,h2,h3,label,p,i,code){
+ border-color:var(--line)!important;color:inherit!important;box-shadow:none!important;background-image:none!important
+}
+html.dark body :is(main,header,nav,section,article,.forensics-shell,.telemetry-bar,.forensics-head,.forensic-table-wrap,.forensic-empty,.forensic-panel-title,.forensics-lower-grid,.forensic-activity,.forensic-output,.forensic-table td){background:var(--ink)!important}
+html.dark body :is(.forensic-panel,.forensic-metric,.panel-border,.terminal-panel,.metric-card,.telemetry-item,.cmd-block,.tool-btn,.forensic-table th,[class*="bg-"],button){background:#202020!important;color:var(--copy)!important}
+html.dark body :is(input,textarea,select,pre,code,.forensic-input){background:var(--ink)!important;color:var(--copy)!important;border-radius:5px}
+html.dark body :is(input,textarea)::placeholder{color:var(--muted)!important}
+html.dark body :is(.forensic-metric b,.forensics-kicker,.forensic-panel-title>span:first-child,.telemetry-value,.telemetry-item b,summary,a,.score,.text-cyan-300,.text-amber-300,.text-amber-400,.issue-warning,.text-rose-400,.issue-critical,[data-backend-health]){color:var(--accent)!important}
+html.dark body :is(.forensics-subtitle,.forensic-metric small,.telemetry-label,.text-slate-500,.text-slate-400,.tool-btn small){color:var(--muted)!important}
+html.dark body :is(.forensic-metric,.forensic-panel,#v31-operations-console,.panel-border){border-radius:9px}
+html.dark body button{border-radius:5px;cursor:pointer}
+html.dark body button:hover{border-color:var(--accent)!important;color:var(--accent)!important}
+html.dark body :is(button.forensics-primary,button.nav-btn.active,button[aria-selected=true],.amber-header,button.forensics-primary:hover,button.nav-btn.active:hover){background:var(--accent)!important;color:var(--ink)!important;border-color:var(--accent)!important}
+html.dark body button:is(.active,.forensics-primary,.amber-header) :is(span,i){color:var(--ink)!important;background:transparent!important}
+html.dark body :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html.dark body #eg-client-toast{background:var(--ink)!important;color:var(--accent)!important;border-color:var(--accent)!important}
+html.dark body #view-dashboard>section{flex:none}
+html.dark body #issue-history{line-height:1.8;max-height:160px;overflow:auto}
+html.dark body #v31-operations-console input{min-width:0}
+html.dark body #view-dashboard .forensic-table td{white-space:normal}
+html.dark body #view-dashboard .forensic-table td.score{white-space:nowrap}
+html.dark body #view-dashboard .forensic-table-wrap{overflow:auto}
+html.dark body #view-dashboard .forensic-table{min-width:510px}
+html.dark body header .terminal-tag{display:none!important}
+html.dark body header .brand-avatar{color:var(--accent)!important;background:var(--ink)!important}
+html.dark body header #clock{color:var(--copy)!important}
+html.dark body #fm-last{font-size:13px!important;white-space:normal!important}
+html.dark body .telemetry-bar{overflow-x:auto!important;white-space:nowrap}
+html.dark body .telemetry-item{flex:none!important}
+html.dark body #nav-issue-badge{background:var(--line)!important;color:white!important}
+@media(max-width:1660px){
+ html.dark body>header{display:grid!important;grid-template-columns:100%!important;height:auto!important;flex:0 0 auto!important;gap:6px!important}
+ html.dark body>header #top-nav-tabs{overflow-x:auto!important;justify-content:flex-start!important;max-width:100%}
+ html.dark body>header .brand-container{overflow-x:auto!important}
+}
+@media(max-width:720px){
+ html.dark body>header :is(.brand-version,#clock){display:none!important}
+ html.dark body .forensics-lower-grid,html.dark body .forensics-head{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+ html.dark body .forensic-panel{min-width:0!important}
+}
+#eg-print{display:none}
+@media print{
+ html.dark,html.dark body{display:block!important;height:auto!important;overflow:visible!important;background:white!important;color:black!important}
+ html.dark body:has(#eg-print)>:not(#eg-print){display:none!important}
+ html.dark body #eg-print{display:block!important;background:white!important;color:black!important;white-space:pre-wrap;overflow-wrap:anywhere;font:11pt/1.5 sans-serif}
+}

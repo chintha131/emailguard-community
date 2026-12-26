@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="./ui-fallback.css?v=31.2030.3" />
+  <link rel="stylesheet" href="./ui-fallback.css?v=nocturne1" />
 
   <style>
       body, body * { -webkit-user-select: text; user-select: text; }
@@ -682,10 +682,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
     <div id="view-issues" data-eg-view="issues" class="col-span-12 hidden flex-col space-y-2 overflow-y-auto">
       <div class="bg-[#080c10] panel-border p-2 flex items-center justify-between rounded-sm">
         <span class="amber-header px-2 py-0.5 text-xs font-bold">ISSUE CENTER & ROOT-CAUSE EVIDENCE DESK</span>
-        <span class="text-slate-400 text-[10px]">TOTAL OPEN ISSUES: <strong id="issue-count-label" class="text-slate-400">0 // RUN SCAN</strong></span>
+        <span class="text-slate-400 text-[10px]">FINDINGS: <strong id="issue-count-label" class="text-slate-400">0 // RUN SCAN</strong></span>
       </div>
 
-      <div id="issue-grid" class="grid grid-cols-12 gap-2 flex-1"><div class="col-span-12 p-4 text-slate-500">RUN A CAMPAIGN SCAN TO POPULATE ROOT-CAUSE EVIDENCE.</div></div>
+      <details open class="panel-border p-3"><summary>History · grouped by finding</summary><div id="issue-history"></div></details><h3>Selected scan</h3><div id="issue-grid" class="grid grid-cols-12 gap-2 flex-1"><div class="col-span-12 p-4 text-slate-500">RUN A CAMPAIGN SCAN TO POPULATE ROOT-CAUSE EVIDENCE.</div></div>
     </div>
 
     <!-- =================================================================== -->
@@ -928,29 +928,29 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
       <div class="grid grid-cols-12 gap-1">
         <input id="v31-dns-target" aria-label="DNS comparison domain" class="col-span-8 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="example.com" />
         <select id="v31-dns-type" aria-label="DNS record type" class="col-span-4 bg-[#0d1218] border border-slate-700 p-2 text-[10px]"><option>A</option><option>AAAA</option><option>MX</option><option>NS</option><option>SOA</option><option>TXT</option><option>CAA</option><option>DNSKEY</option></select>
-        <button type="button" class="evidence-action col-span-6" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;document.getElementById('system-tool-type').value=document.getElementById('v31-dns-type').value;runDnsCompare()">COMPARE LOCAL / GOOGLE / CLOUDFLARE</button>
-        <button type="button" class="evidence-action col-span-6" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;runDnsSuite()">RUN ALL DNS</button>
+        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;document.getElementById('system-tool-type').value=document.getElementById('v31-dns-type').value;runDnsCompare()">COMPARE LOCAL / GOOGLE / CLOUDFLARE</button>
+        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;runDnsSuite()">RUN ALL DNS</button>
       </div>
     </div>
     <div class="col-span-12 lg:col-span-6 panel-border p-2">
       <div class="text-amber-300 font-bold mb-2">SENDER IP HEALTH / PORT MATRIX</div>
       <div class="grid grid-cols-12 gap-1">
         <input id="v31-ip-target" aria-label="Sender IP" class="col-span-8 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="203.0.113.10" />
-        <button type="button" class="evidence-action col-span-4" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runIpHealth()">IP HEALTH</button>
-        <button type="button" class="evidence-action col-span-6" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runPortMatrix()">PORT MATRIX</button>
-        <button type="button" class="evidence-action col-span-6" onclick="document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runTerminalEvidence('TCP25')">TERMINAL TCP 25</button>
+        <button type="button" class="evidence-action col-span-4" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runIpHealth()">IP HEALTH</button>
+        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runPortMatrix()">PORT MATRIX</button>
+        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runTerminalEvidence('TCP25')">TERMINAL TCP 25</button>
       </div>
     </div>
     <div class="col-span-12 lg:col-span-7 panel-border p-2">
-      <div class="text-amber-300 font-bold mb-2">TERMINAL EVIDENCE / ALLOW-LISTED</div>
+      <div class="text-amber-300 font-bold mb-2" id="terminal-heading">TERMINAL EVIDENCE · USES DNS TARGET</div>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-1">
-        <button type="button" class="tool-btn" onclick="runTerminalEvidence('A')">Resolve A<small>WINDOWS</small></button>
-        <button type="button" class="tool-btn" onclick="runTerminalEvidence('MX')">Resolve MX<small>WINDOWS</small></button>
-        <button type="button" class="tool-btn" onclick="runTerminalEvidence('TXT')">Resolve TXT<small>WINDOWS</small></button>
-        <button type="button" class="tool-btn" onclick="runTerminalEvidence('NSLOOKUP')">NSLOOKUP<small>ALL</small></button>
-        <button type="button" class="tool-btn" onclick="runTerminalEvidence('TCP443')">TCP 443<small>TEST-NET</small></button>
-        <button type="button" class="tool-btn" onclick="runTerminalEvidence('PING')">PING<small>4 PACKETS</small></button>
-        <button type="button" class="tool-btn" onclick="runTerminalEvidence('TRACE')">TRACE<small>TRACERT -D</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('A','v31-dns-target')">Resolve A<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('MX','v31-dns-target')">Resolve MX<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TXT','v31-dns-target')">Resolve TXT<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('NSLOOKUP','v31-dns-target')">NSLOOKUP<small>ALL</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TCP443','v31-dns-target')">TCP 443<small>TEST-NET</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('PING','v31-dns-target')">PING<small>4 PACKETS</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TRACE','v31-dns-target')">TRACE<small>TRACERT -D</small></button>
       </div>
     </div>
     <div class="col-span-12 lg:col-span-5 panel-border p-2">
@@ -980,7 +980,7 @@ async function v31RecordWarmup(){
 }
 async function v31LoadWarmup(){const r=await fetch('/api/warmup/monitor',{headers:{'Accept':'application/json'}});const d=await r.json();document.getElementById('v31-warmup-result').textContent=JSON.stringify(d.ok?d.data:d,null,2)}
 </script>
-<script src="./client.js?v=31.2030.6" defer></script>
+<script src="./client.js?v=nocturne1" defer></script>
 </body>
 </html>
 

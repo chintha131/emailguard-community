@@ -550,7 +550,9 @@ async function scan(raw, input) {
     diagnostics:diag,domains:unique(t.links.map(x=>domainOf(x.url)).filter(Boolean)).map(domain=>({domain,role:t.links.some(x=>domainOf(x.url)===domain&&x.type==='TRACKING')?'TRACKING/URL SIGNAL':'MESSAGE ASSET',status:'OBSERVED',confidence:'MEDIUM'})),
     summary,health:{overall,status,components,evidence:'Score is derived only from observed parser and live-check evidence; untested integrations are never treated as successful evidence.'},issues
   };
-  result.fingerprint=scanFingerprint(result); result.evidenceGraph=evidenceGraph(result); result.schema=validateScanSchema(result); result.profile=input.profile||'balanced'; audit('SCAN_COMPLETED',{fingerprint:result.fingerprint,profile:result.profile}); scanHistory.push(result); if(scanHistory.length>50)scanHistory.shift();
+  result.fingerprint=scanFingerprint(result); result.evidenceGraph=evidenceGraph(result); result.schema=validateScanSchema(result); result.profile=input.profile||'balanced'; if(input.selfTest===true) return result;
+  result.scanId=require('node:crypto').randomUUID();
+  audit('SCAN_COMPLETED',{fingerprint:result.fingerprint,profile:result.profile}); scanHistory.push(result); if(scanHistory.length>50)scanHistory.shift();
   return result;
 }
 function apiEnvelope(ok, data, errors=[], warnings=[], startedAt=Date.now(), requestId){
@@ -833,7 +835,7 @@ const TOOL_CATALOG=Object.freeze([
 'URL_AUDIT','TRACKING_PARAMETER_AUDIT','REDIRECT_CHAIN','PIXEL_ANALYZER','TRACKING_DOMAIN_HEALTH',
 'CAMPAIGN_FORENSICS','WARMUP_IP','SEED_HEALTH','MIME_PARSER','IMAGE_PREVIEW','BULK_VERIFICATION','ISSUE_CENTER','REPORT_EXPORT','EVIDENCE_GRAPH','AI_ADVISOR'
 ]);
-function capabilities(){return {version:VERSION,localMode:true,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED â€” opt-in confirmation required',events:'NOT_CONFIGURED'}}}
+function capabilities(){return {version:VERSION,localMode:!hosted,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED â€” opt-in confirmation required',events:'NOT_CONFIGURED'}}}
 function toolCatalog(){
   const implemented=new Set(['A','AAAA','CNAME','MX','NS','PTR','SRV','SOA','TXT','CAA','DS','DNSKEY','RRSIG','NSEC','NSEC3PARAM','IPSECKEY','TLSA','SVCB','HTTPS','NAPTR','DNS_ALL','FULL_DNS','DNS_COMPARE','PROPAGATION','HTTP','HTTPS_CHECK','TLS','CERT','TCP','PING','TRACE','REVERSE','FCRDNS','PORT_MATRIX','SMTP','STARTTLS','MAIL_SERVER_HEALTH','WHOIS','RDAP','ARIN','ASN','LOCATION','BLACKLIST','DNSBL','DNSSEC','MTA_STS','TLS_RPT','BIMI','DANE_TLSA','SECURITY_HEADERS','SECURITY_BASELINE','URL_AUDIT','TRACKING_PARAMETER_AUDIT','REDIRECT_CHAIN','PIXEL_ANALYZER','TRACKING_DOMAIN_HEALTH','CAMPAIGN_FORENSICS','WARMUP_IP','SEED_HEALTH','MIME_PARSER','IMAGE_PREVIEW','BULK_VERIFICATION','ISSUE_CENTER','REPORT_EXPORT','EVIDENCE_GRAPH','AI_ADVISOR']);
   return {version:VERSION,toolCount:TOOL_CATALOG.length,tools:TOOL_CATALOG.map(name=>({name,status:implemented.has(name)?'IMPLEMENTED':'NOT_AVAILABLE'})),note:'IMPLEMENTED means the application has a safe route/module for the tool. Provider-dependent intelligence may still return NOT_AVAILABLE/NOT_CONNECTED evidence.'};
@@ -857,10 +859,12 @@ function forensicsDashboard(){
       issueMap.set(key,prev);
     }
   }
-  const topIssues=[...issueMap.values()].sort((a,b)=>b.count-a.count||({CRITICAL:3,WARNING:2,INFO:1}[b.severity]||1)-({CRITICAL:3,WARNING:2,INFO:1}[a.severity]||1)).slice(0,12);
+  const topIssues=[...issueMap.values()].sort((a,b)=>b.count-a.count||({CRITICAL:3,WARNING:2,INFO:1}[b.severity]||1)-({CRITICAL:3,WARNING:2,INFO:1}[a.severity]||1));
   const recent=items.slice(0,20).map((s,index)=>({
     index,
     generatedAt:s.generatedAt,
+    scanId:s.scanId,
+    authentication:Object.fromEntries(['spf','dkim','dmarc'].map(k=>[k,s.authentication?.[k]||'NOT_TESTED'])),
     fingerprint:s.fingerprint,
     subject:s.message?.subject||'UNTITLED MESSAGE',
     from:s.message?.from||'NOT RETURNED',
@@ -870,7 +874,7 @@ function forensicsDashboard(){
     status:s.health?.status||'NOT_TESTED'
   }));
   const last=items[0]||null;
-  return {version:VERSION,generatedAt:now(),metrics:{totalCampaigns:items.length,domainsAnalyzed:domains.size,emailsScanned:items.length,issuesFound:issueTotal,providersDetected:0,lastScan:last?.generatedAt||null},recent,topIssues,providerNote:'Provider detection is not inferred from sender domains. Configure a provider integration before displaying provider counts.'};
+  return {version:VERSION,generatedAt:now(),metrics:{totalCampaigns:items.length,domainsAnalyzed:domains.size,emailsScanned:items.length,issuesFound:issueTotal,providersDetected:Object.values(capabilities().providers).filter(v=>v==="CONNECTED"||v==="CONFIGURED").length,lastScan:last?.generatedAt||null},recent,topIssues,providerNote:'Provider detection is not inferred from sender domains. Configure a provider integration before displaying provider counts.'};
 }
 function redactValue(v){const s=String(v??''); if(s.length>12)return s.slice(0,4)+'â€¦'+s.slice(-4); return s?'<redacted>':''}
 async function rdapLookup(target,timeoutMs=8000){const d=domainOf(target)||String(target||'').trim();if(!d)return {status:'ERROR',reason:'Invalid domain'};const url=`https://rdap.org/domain/${encodeURIComponent(d)}`;try{const r=await httpProbe(url,{timeoutMs,maxRedirects:2});return {status:r.finalStatus===200?'PASS':r.finalStatus? 'WARNING':'TIMEOUT',url,finalStatus:r.finalStatus||0,bodyPreview:r.bodyPreview||''};}catch(e){return {status:'ERROR',error:e.message}}}
@@ -890,7 +894,7 @@ async function route(req,res) {
     const routePath = req.url.split('?')[0];
     if (!/^\/[a-zA-Z0-9._/-]*$/.test(routePath) || routePath.includes('..') || routePath.includes('//') || routePath.includes('/./'))
       return json(res,400,{error:'Invalid path'});
-    if (routePath === '/api/health' && req.method==='GET') return json(res,200,{ok:true});
+    if (routePath === '/api/health' && req.method==='GET') return json(res,200,{ok:true,version:VERSION});
     if (req.method !== 'GET' && req.headers.origin !== 'https://' + req.headers.host)
       return json(res,403,{error:'Same-origin HTTPS required'});
     if (routePath.startsWith('/auth/') || routePath.startsWith('/api/auth/') &&
@@ -1009,7 +1013,7 @@ async function route(req,res) {
     if(url.pathname==='/api/asset-preview') { const u=safeUrl(body.url || new URL(req.url,'http://127.0.0.1').searchParams.get('url')); if(!u) return json(res,400,{error:'Valid image URL required'}); if(u.protocol!=='https:') return json(res,400,{error:'Only HTTPS image preview is allowed'}); const hostRecords=await publicHost(u.hostname); const r=await new Promise(resolve=>{const started=Date.now();const req2=https.get(u,{headers:{'User-Agent':'EmailGuard/31.2030.6 preview','Accept':'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'}},resp=>{const chunks=[];let size=0;resp.on('data',c=>{size+=c.length;if(size<=2*1024*1024)chunks.push(c);});resp.on('end',()=>resolve({status:resp.statusCode||0,headers:resp.headers,body:Buffer.concat(chunks)}));});req2.setTimeout(8000,()=>req2.destroy(new Error('Preview timeout')));req2.on('error',e=>resolve({error:e.message}));}); if(r.error) return json(res,502,{error:r.error}); if(r.status<200||r.status>=400) return json(res,r.status,{error:`Image returned HTTP ${r.status}`,status:r.status}); const ct=String(r.headers['content-type']||'application/octet-stream').split(';')[0]; if(!ct.startsWith('image/')) return json(res,415,{error:'Target did not return an image',contentType:ct}); res.writeHead(200,{'Content-Type':ct,'Cache-Control':'private, max-age=300','X-Image-Preview-Source':u.hostname}); return res.end(r.body); }
     if(url.pathname==='/api/capabilities') return json(res,200,capabilities());
     if(url.pathname==='/api/scan-history') return json(res,200,{items:scanHistory.map(x=>({generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,health:x.health,summary:x.summary}))});
-    if(url.pathname==='/api/scan-history/get') { const fp=String(body.fingerprint||''); const item=scanHistory.find(x=>x.fingerprint===fp); return item?json(res,200,item):json(res,404,{error:'Historical scan not found'}); }
+    if(url.pathname==='/api/scan-history/get') { const fp=String(body.fingerprint||''); const item=body.scanId?scanHistory.find(x=>x.scanId===body.scanId):scanHistory.findLast(x=>x.fingerprint===fp); return item?json(res,200,item):json(res,404,{error:'Historical scan not found'}); }
     if(url.pathname==='/api/evidence-graph') return json(res,200,evidenceGraph(body.scan||{}));
     if(url.pathname==='/api/campaign-compare') return json(res,200,compareCampaign(body.scans||[]));
     if(url.pathname==='/api/provider-status') return json(res,200,capabilities().providers);
