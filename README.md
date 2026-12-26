@@ -62,3 +62,11 @@ These static previews use local styles with scripts disabled and no customer dat
 ![Landing page](docs/index.webp)
 
 ![Empty investigation dashboard](docs/dashboard.webp)
+
+## Authentication evidence JSON
+
+Try [Forwarded mail](https://chintha131.github.io/emailguard-community/#forwarded), expand the headers and select **Export JSON**. In the local dashboard run a campaign scan and expand **Reported delivery path** below the raw email input. The authenticated POST endpoint `/api/campaign/scan` returns the same schema under `data.authentication.insights` for the supplied `rawEmail`. Keep the docs folder with the server.
+
+Schema version 1 includes the From domain, reported hops in header order (newest assumed first), strict DKIM domain comparisons, ARC history and seal claims, a forwarding hint and risk explanations. Domain names may be sensitive. Review exports before sharing. Raw mail and message bodies are excluded from this export.
+
+This is a limited header parser. It does not establish receiver trust, calculate relaxed alignment, validate signatures or verify ARC chains. The synthetic ARC example illustrates reported results only. A change from SPF pass to fail across different servers with exact aligned DKIM passes suggests possible forwarding. Never use this hint alone to reduce phishing penalties or allow mail.

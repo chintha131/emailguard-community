@@ -103,6 +103,34 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
   window.dashboardAnalyzeTarget=async()=>{const target=String($('v30-target')?.value||'').trim();if(!target)return notify('ENTER DOMAIN OR IP FIRST',false);text('v30-output',`ANALYZING ${target}…`);try{const d=await api('/api/domain/summary',{domain:target,timeoutMs:state.settings.timeoutMs});text('v30-output',safeJson(d));notify('DOMAIN ANALYSIS COMPLETE')}catch(e){text('v30-output','ERROR\n'+e.message);notify('DOMAIN ANALYSIS FAILED',false)}};
   window.loadHistoricalScan=async fp=>{if(!fp)return notify('SCAN FINGERPRINT NOT AVAILABLE',false);try{const d=await api('/api/scan-history/get',{fingerprint:fp});state.currentScan=d;state.issues=arr(d.issues);updateDashboard(d);renderScan(d);notify('HISTORICAL SCAN LOADED')}catch(e){notify('HISTORICAL SCAN LOAD FAILED: '+e.message,false)}};
   function renderScan(d){
+    document.getElementById('mail-insights')?.remove()
+    const evidence=d.authentication?.insights
+    if(evidence && $('raw-email-input')){
+      const panel=document.createElement('details')
+      panel.id='mail-insights'
+      const summary=document.createElement('summary')
+      summary.textContent='Reported delivery path · '+evidence.forwarding
+      const detail=document.createElement('pre')
+      detail.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
+      detail.textContent=['Unverified header claims. Trust only known receivers. Strict domain comparison only.',
+        'From domain · '+(evidence.fromDomain||'unknown'),
+        ...evidence.hops.map(h=>[h.server||'unknown', 'SPF '+h.spf,'DMARC '+h.dmarc,'ARC '+h.arc,
+          ...h.signatures.map(s=>'DKIM '+s.result+' '+(s.signer||'unknown')+' · '+s.alignment)].join(' | ')),
+        ...evidence.arcHistory.map(h=>'ARC #'+h.instance+' '+h.server+' · SPF '+h.spf+' DKIM '+h.dkim+' DMARC '+h.dmarc),
+        ...evidence.risk].join('\n')
+      const save=document.createElement('button')
+      save.type='button'
+      save.textContent='Download authentication JSON'
+      save.onclick=()=>{
+        const a=document.createElement('a')
+        a.href=URL.createObjectURL(new Blob([JSON.stringify(evidence,null,2)],{type:'application/json'}))
+        a.download='emailguard-evidence.json'
+        a.click()
+        setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+      }
+      panel.append(summary,detail,save)
+      $('raw-email-input').after(panel)
+    }
     state.currentScan=d;state.issues=arr(d.issues);updateDashboard(d);const a=d.authentication||{},t=d.tracking||{},dg=d.diagnostics||{},s=d.summary||{},h=d.health||{};
     html('ticker-spf',`SPF: <b>${esc(a.spf||'NOT_TESTED')}</b>`);html('ticker-dkim',`DKIM: <b>${esc(a.dkim||'NOT_TESTED')}</b>`);html('ticker-dmarc',`DMARC: <b>${esc(a.dmarc||'NOT_TESTED')}</b>`);
     html('ticker-links',`LINKS: <b>${esc(s.linksFound??0)} CLICKABLE</b> // URL REFERENCES: <b>${esc(s.urlReferencesFound??0)}</b> // CLICK TRACKING: <b>${esc(s.trackingUrlsFound??0)}</b>`);

@@ -3,6 +3,24 @@ const hop=el('hop')
 const routes=['mismatch','forwarded','missing']
 let current
 function renderReport(){
+ const evidence=mailInsights(current.raw)
+ const selected=evidence.hops[hop.selectedIndex]
+ el('pathLabel').textContent='Delivery path · '+evidence.forwarding
+ el('dkimDetail').textContent='From domain · '+evidence.fromDomain+' — DKIM · '+selected.signatures.map(s=>(s.signer||'No signing domain')+' ('+s.result+', strict alignment '+s.alignment+')').join(', ')
+ el('arcDetail').textContent='ARC at '+selected.server+' · '+selected.arc+
+   evidence.arcHistory.map(a=>' — Earlier report #'+a.instance+' from '+a.server+' · SPF '+a.spf+', DKIM '+a.dkim+', DMARC '+a.dmarc).join('')
+ el('riskList').replaceChildren(...evidence.risk.map(reason=>{
+   const item=document.createElement('li')
+   item.textContent=reason
+   return item
+ }))
+ el('exportEvidence').onclick=()=>{
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(evidence,null,2)],{type:'application/json'}))
+  link.download='emailguard-'+routes[samples.indexOf(current)]+'.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+ }
  const {values}=reports(current.raw)[hop.selectedIndex]
  el('cards').replaceChildren(...values.map((value,i)=>{
   const card=document.createElement('div'),status=document.createElement('b')

@@ -411,6 +411,7 @@ function parseEmail(raw) {
   const trackingLinks=unique(links.filter(x=>x.type==='TRACKING').map(x=>x.url));
   const malformed=links.filter(x=>x.malformed);
   const auth=authFrom(headers);
+  auth.insights=require('./docs/insights.js').mailInsights(headerText);
   const from=headers.from||'', to=headers.to||'';
   const messageId=headers['message-id']||'';
   return {
