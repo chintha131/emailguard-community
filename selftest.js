@@ -26,7 +26,7 @@ async function main(){
   add('canonical login asset',fs.existsSync(path.join(ROOT,'login.html')));
   const libFiles=fs.readdirSync(path.join(ROOT,'lib')).filter(x=>x.endsWith('.js'));
   for(const f of libFiles){const p=spawn(process.execPath,['--check',path.join(ROOT,'lib',f)],{stdio:'ignore'});const code=await new Promise(r=>p.on('close',r));add('syntax lib/'+f,code===0,code===0?'':'node --check failed');}
-  const server=spawn(process.execPath,[path.join(ROOT,'server.js')],{env:{...process.env,EMAILGUARD_DATABASE_URL:'',EMAILGUARD_HOSTED:'0',PORT:String(PORT),EMAILGUARD_AUTH_STORE:AUTH_STORE,EMAILGUARD_ADMIN_EMAIL:'admin@example.test',EMAILGUARD_ADMIN_PASSWORD:'SelfTest_Admin_Only_482!',EMAILGUARD_OTP_MODE:'console'},stdio:['ignore','pipe','pipe']});
+  const server=spawn(process.execPath,[path.join(ROOT,'server.js')],{env:{...process.env,EMAILGUARD_MEMORY:'1',EMAILGUARD_DATABASE_URL:'',EMAILGUARD_HOSTED:'0',PORT:String(PORT),EMAILGUARD_AUTH_STORE:AUTH_STORE,EMAILGUARD_ADMIN_EMAIL:'admin@example.test',EMAILGUARD_ADMIN_PASSWORD:'SelfTest_Admin_Only_482!',EMAILGUARD_OTP_MODE:'console'},stdio:['ignore','pipe','pipe']});
   let boot='';server.stdout.on('data',d=>boot+=d);server.stderr.on('data',d=>boot+=d);
   let healthy=false;for(let i=0;i<30;i++){try{const r=await request('GET','/api/health');if(r.status===200){healthy=true;add('GET /api/health',r.json?.ok===true&&r.json?.version===VERSION,JSON.stringify(r.json));break}}catch{} await new Promise(r=>setTimeout(r,100));}
   if(!healthy){add('server boot',false,boot.slice(-1000));server.kill();return finish();}

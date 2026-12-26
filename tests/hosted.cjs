@@ -3,7 +3,7 @@ const {spawn}=require('node:child_process');
 const password=require('node:crypto').randomBytes(24).toString('hex');
 const email='owner@example.test';
 const port=18789;
-const child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),EMAILGUARD_HOSTED:'1',EMAILGUARD_ADMIN_EMAIL:email,EMAILGUARD_ADMIN_PASSWORD:password}});
+const child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),EMAILGUARD_MEMORY:'1',EMAILGUARD_DATABASE_URL:'',EMAILGUARD_HOSTED:'1',EMAILGUARD_ADMIN_EMAIL:email,EMAILGUARD_ADMIN_PASSWORD:password}});
 child.stderr.pipe(process.stderr);
 const host='127.0.0.1:'+port;
 const get=(path,opts={})=>fetch('http://'+host+path,{redirect:'manual',...opts});

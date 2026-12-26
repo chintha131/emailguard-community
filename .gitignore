@@ -13,3 +13,4 @@ node_modules/
 *.csv
 exports/
 coverage/
+!qa/*.csv

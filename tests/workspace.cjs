@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 process.env.EMAILGUARD_DATABASE_URL='';
+process.env.EMAILGUARD_DATABASE_URL='';process.env.EMAILGUARD_MEMORY='1';
 const workspaces=require('../lib/workspaces');
 const {classify}=require('../lib/mail-route');
 async function main(){

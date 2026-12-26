@@ -1,0 +1,50 @@
+# EmailGuard dashboard edition
+
+## Run locally on Windows
+
+Use Node.js 24 and a current Chrome or Edge browser. Extract the complete ZIP to a writable private folder. Open PowerShell in the directory containing package.json.
+
+```powershell
+node --version
+npm.cmd ci --ignore-scripts
+npm.cmd run check
+.\setup-auth.ps1
+npm.cmd start
+```
+
+Use setup-auth only for a new install. If PowerShell cannot run it, copy .env.example to .env and set EMAILGUARD_ADMIN_EMAIL and EMAILGUARD_ADMIN_PASSWORD with a unique password of at least 16 characters. Keep the terminal open. Open http://127.0.0.1:8787/login.html?mode=admin and sign in. Local users can instead use Create account. No bundler is needed. The server serves local CSS, icons, Inter and the workbook reader. On macOS/Linux use npm instead of npm.cmd and prepare .env manually. To stop press Ctrl+C once.
+
+Open Email scanner, choose Load sample, leave live checks off and run the scan. Recent scans, counters and severity come from your account. Expand V31 Operations on Dashboard. Check Scan history to load a report. Bulk import accepts simple delimiter-separated lists or the first XLSX sheet with an Email heading. Use trusted files. Excel exports use SpreadsheetML XML. PDF uses your browser's print dialog.
+
+## Updating, backup and recovery
+
+Stop the old server. Back up its entire folder, including hidden files, before updating. Export any in-memory reports before stopping. Extract to a separate directory. Preserve your existing .env and .emailguard-users.json and copy the matching .emailguard-users.json.sqlite if present. A custom EMAILGUARD_AUTH_STORE changes both paths. Keep the same account identity and role. Existing memory-only reports cannot be recovered after process exit. Do not commit these private files. Restrict directory access to your own OS account.
+
+Local Node 24 creates the SQLite reports and preferences tables automatically. EMAILGUARD_MEMORY=1 disables local SQLite. PostgreSQL takes precedence when EMAILGUARD_DATABASE_URL is set. A single server process uses an account cache. Each account retains the latest 50 scans. Settings save to the browser and server. On a new browser, saved server preferences populate the local settings. The last selected ID and immediate header preferences are browser specific. Audit events, warmup entries and login sessions remain temporary.
+
+For a SQLite restore stop the service, back up the current files and replace the account store and matching database from the same stopped snapshot. Restart, sign in and check a known scan ID. For PostgreSQL take an encrypted provider snapshot or pg_dump -Fc before upgrade. Restore into a separate database with pg_restore, then set the connection string and verify the owner and counts before switching. Existing eg_history rows are retained. Startup creates eg_preferences if absent. The DB account must be allowed to create these tables. Changing storage engines does not migrate records. Report JSON is an export, not a database backup.
+
+## Render
+
+Push the reviewed files to your own repo without .env, accounts, reports or dependencies. Use render.yaml or a Node 24 Web Service with build command npm ci --ignore-scripts && npm run check, start command node server.js and health endpoint /api/health. Set EMAILGUARD_HOSTED=1 and both admin secrets in Render. Use one instance, HTTPS and a private PostgreSQL URL for durable history. Hosted mode restricts sign-in to admins. Without PostgreSQL on Render, restarting clears reports. Verify /api/health, sign-in and a sample scan in staging. Roll back to the prior commit and snapshot if needed. No production deployment is part of this package.
+
+## Reproduce checks
+
+Use a clean test directory without a personal .env. Node commands run from the project root.
+
+```text
+npm run check
+node selftest.js
+node tests/hosted.cjs
+node tests/workspace.cjs
+node tests/demo.cjs
+node tests/dns.cjs
+python -m pip install playwright openpyxl
+python -m playwright install chromium
+python qa/browser.py
+python qa/extended.py
+python qa/inputs.py
+python qa/actions.py
+```
+
+The Python suites use ports 18855, 18857, 18859 and 18861 and temporary user stores. They overwrite QA screenshots and test logs. Set CHROME to a compatible executable path only if overriding the installed test browser. The network interruption tests deliberately abort one request per viewport. See QA.md for coverage and limits.

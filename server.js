@@ -471,6 +471,7 @@ async function mapConcurrent(items, limit, worker) {
 
 async function scan(raw, input,space) {
   const settings={...DEFAULTS,...(input.settings||{})};
+  if(typeof input.live==='boolean')settings.live=input.live;
   settings.timeoutMs=clamp(settings.timeoutMs,1000,20000,8000);
   settings.maxRedirects=clamp(settings.maxRedirects,0,15,8);
   settings.maxImages=clamp(settings.maxImages,1,100,40);
@@ -840,7 +841,7 @@ const TOOL_CATALOG=Object.freeze([
 'URL_AUDIT','TRACKING_PARAMETER_AUDIT','REDIRECT_CHAIN','PIXEL_ANALYZER','TRACKING_DOMAIN_HEALTH',
 'CAMPAIGN_FORENSICS','WARMUP_IP','SEED_HEALTH','MIME_PARSER','IMAGE_PREVIEW','BULK_VERIFICATION','ISSUE_CENTER','REPORT_EXPORT','EVIDENCE_GRAPH','AI_ADVISOR'
 ]);
-function capabilities(){return {version:VERSION,historyStorage:workspaces.persistent?"PostgreSQL":"Temporary memory",localMode:!hosted,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED â€” opt-in confirmation required',events:'NOT_CONFIGURED'}}}
+function capabilities(){return {version:VERSION,historyStorage:workspaces.persistent?"PostgreSQL":workspaces.disk?"SQLite":"Temporary memory",localMode:!hosted,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED — opt-in confirmation required',events:'NOT_CONFIGURED'}}}
 function toolCatalog(){
   const status=name=>{
     if(['ASN','ARIN','LOCATION','SEED_HEALTH'].includes(name))return 'NOT_CONNECTED';
@@ -932,7 +933,7 @@ async function route(req,res) {
   if(req.method==='GET' && url.pathname==='/api/admin/whoami'){const user=auth.current(req);if(!user)return json(res,401,{error:'Sign in is required.'});if(user.role!=='admin')return json(res,403,{error:'Administrator access is required.'});return json(res,200,{role:user.role,email:user.email})}
   if(req.method==='GET' && url.pathname==='/auth/google'){const result=auth.googleStart(res);if(result){res.writeHead(302,{Location:'/login.html?authError=google-setup','Cache-Control':'no-store'});return res.end()}return}
   if(req.method==='GET' && url.pathname==='/auth/google/callback'){const result=await auth.googleCallback(req,url,res);if(result){res.writeHead(302,{Location:'/login.html?authError=google-failed','Cache-Control':'no-store'});return res.end()}return}
-  if(req.method==='GET' && url.pathname==='/api/auth/me'){const user=auth.current(req);return json(res,200,{authenticated:!!user,user:user||null})}
+  if(req.method==='GET' && url.pathname==='/api/auth/me'){const user=auth.current(req);return json(res,200,{authenticated:!!user,user:user||null,providers:{google:!hosted&&process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET&&process.env.GOOGLE_REDIRECT_URI?'configured':'unavailable',sms:!hosted&&process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_VERIFY_SERVICE_SID?'configured':'unavailable'}})}
   if(req.method==='POST' && url.pathname.startsWith('/api/auth/')){
     try{
       if(req.headers.origin){const origin=new URL(req.headers.origin);if(origin.host!==req.headers.host)return json(res,403,{error:'Cross-origin request blocked.'})}
@@ -954,9 +955,10 @@ async function route(req,res) {
     try{space=await workspaces.get(user)}catch{return json(res,503,{error:'History storage unavailable'})}
   }
   const {scanHistory,auditLog,warmupPlans,warmupObservations}=space||{};
+  if(url.pathname==='/api/preferences'&&req.method==='GET')return json(res,200,{preferences:space.preferences||null});
   if(url.pathname.startsWith('/api/admin/') && auth.current(req)?.role!=='admin')return json(res,403,{error:'Administrator access is required.'});
   if(req.method==='GET' && /^\/(dashboard|issue-center)\.html$/.test(url.pathname)&&!auth.current(req)){res.writeHead(302,{Location:'/login.html'});return res.end()}
-  if(req.method==='GET' && url.pathname==='/api/forensics-dashboard') return json(res,200,forensicsDashboard(scanHistory));
+  if(req.method==='GET' && url.pathname==='/api/forensics-dashboard') return json(res,200,forensicsDashboard(scanHistory.filter(x=>!Number(url.searchParams.get('days'))||Date.parse(x.generatedAt)>=Date.now()-Number(url.searchParams.get('days'))*86400000)));
   if(req.method==='GET' && url.pathname==='/api/asset-preview') {
     const raw=url.searchParams.get('url')||''; const u=safeUrl(raw);
     if(!u || u.protocol!=='https:') return json(res,400,{error:'Valid HTTPS image URL required'});
@@ -969,7 +971,7 @@ async function route(req,res) {
     res.writeHead(200,{'Content-Type':ct,'Cache-Control':'private, max-age=300','X-Image-Preview-Source':u.hostname}); return res.end(r.body);
   }
 
-  if(req.method==='GET' && url.pathname==='/api/history') return envelopeJson(res,200,Date.now(),true,{items:scanHistory.map(x=>({generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,summary:x.summary,health:x.health}))},[],[]);
+  if(req.method==='GET' && url.pathname==='/api/history') return envelopeJson(res,200,Date.now(),true,{items:scanHistory.map(x=>({scanId:x.scanId,domains:(x.domains||[]).map(d=>d.domain),issues:x.issues||[],generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,summary:x.summary,health:x.health}))},[],[]);
   if(req.method==='GET' && url.pathname==='/api/audit-log') return envelopeJson(res,200,Date.now(),true,{items:auditLog.slice(-100)},[],[]);
   if(req.method==='GET' && url.pathname==='/api/providers') return envelopeJson(res,200,Date.now(),true,capabilities().providers,[],[]);
   if(req.method==='GET' && url.pathname==='/api/warmup/plans') return envelopeJson(res,200,Date.now(),true,{items:warmupPlans},[],[]);
@@ -980,11 +982,11 @@ async function route(req,res) {
   if(req.method==='GET' && (url.pathname==='/' || !url.pathname.startsWith('/api/'))) {
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
     const publicRel=rel.replace(/^public\//,'');
-    const publicFiles=new Set(['index.html','login.html','dashboard.html','issue-center.html','client.js','ui-fallback.css']);
+    const publicFiles=new Set(['index.html','login.html','dashboard.html','issue-center.html','client.js','ui-fallback.css','icons.js','studio.js','studio.css','assets/read-excel-file.min.js','assets/inter-latin-600-normal.woff2','assets/inter-latin-400-normal.woff2']);
     if(!publicFiles.has(publicRel))return json(res,404,{error:'Not found',path:url.pathname});
     if(publicRel!==rel){res.writeHead(302,{Location:'/'+publicRel});return res.end()}
     const file=path.join(ROOT,publicRel);
-    res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'self'; object-src 'none'",'Referrer-Policy':'same-origin'});
+    res.writeHead(200,{'Content-Type':(file.endsWith('.woff2')?'font/woff2':MIME[path.extname(file)])||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'self'; object-src 'none'",'Referrer-Policy':'same-origin'});
     return fs.createReadStream(file).pipe(res);
   }
   try {
@@ -1013,7 +1015,7 @@ async function route(req,res) {
     if(url.pathname==='/api/warmup/plans' && req.method==='POST') { const plan={id:'warmup_'+Date.now().toString(36),createdAt:now(),name:String(body.name||'Unnamed plan'),domain:String(body.domain||''),stream:body.stream==='transactional'?'transactional':'marketing',dailyCap:clamp(body.dailyCap,1,100000,100),ramp:Array.isArray(body.ramp)?body.ramp.slice(0,30):[],consentState:String(body.consentState||'UNKNOWN'),dryRun:body.dryRun!==false,manualApproval:body.manualApproval!==false,stopConditions:body.stopConditions||{},status:'PLANNED',metrics:{attempted:0,delivered:'NOT_CONNECTED',bounced:'NOT_CONNECTED',complaints:'NOT_CONNECTED',unsubscribes:'NOT_CONNECTED'}}; warmupPlans.push(plan); audit(auditLog,'WARMUP_PLAN_CREATED',{id:plan.id,domain:plan.domain,stream:plan.stream}); return envelopeJson(res,201,startedAt,true,plan,[],[]); }
     if(url.pathname==='/api/warmup/plans' && req.method==='GET') return envelopeJson(res,200,startedAt,true,{items:warmupPlans},[],[]);
     const warmupDry=url.pathname.match(/^\/api\/warmup\/plans\/([^/]+)\/dry-run$/); if(warmupDry){ const plan=warmupPlans.find(x=>x.id===warmupDry[1]); if(!plan)return errorEnvelope(res,404,startedAt,'PLAN_NOT_FOUND','Warmup plan not found'); const result={planId:plan.id,mode:'DRY_RUN',status:'NO_SEND',actions:[{action:'CHECK_CONSENT',state:plan.consentState},{action:'CHECK_STOP_CONDITIONS',state:'NOT_CONNECTED'},{action:'CALCULATE_NEXT_CAP',state:'CALCULATED_FROM_PLAN'}],message:'No email is sent by dry-run mode.'}; audit(auditLog,'WARMUP_DRY_RUN',{id:plan.id}); return envelopeJson(res,200,startedAt,true,result,[],[]); }
-    if(url.pathname==='/api/history' && req.method==='GET') return envelopeJson(res,200,startedAt,true,{items:scanHistory.map(x=>({generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,summary:x.summary,health:x.health}))},[],[]);
+    if(url.pathname==='/api/history' && req.method==='GET') return envelopeJson(res,200,startedAt,true,{items:scanHistory.map(x=>({scanId:x.scanId,domains:(x.domains||[]).map(d=>d.domain),issues:x.issues||[],generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,summary:x.summary,health:x.health}))},[],[]);
     if(url.pathname==='/api/audit-log' && req.method==='GET') return envelopeJson(res,200,startedAt,true,{items:auditLog.slice(-100)},[],[]);
     if(url.pathname==='/api/providers' && req.method==='GET') return envelopeJson(res,200,startedAt,true,capabilities().providers,[],[]);
     if(url.pathname==='/api/scan') return json(res,200,await scan(String(body.rawEmail||''),body,space));
@@ -1027,7 +1029,17 @@ async function route(req,res) {
     if(url.pathname==='/api/compare-emails') return json(res,200,await compareEmailPayload(String(body.emailA||''),String(body.emailB||'')));
     if(url.pathname==='/api/asset-preview') { const u=safeUrl(body.url || new URL(req.url,'http://127.0.0.1').searchParams.get('url')); if(!u) return json(res,400,{error:'Valid image URL required'}); if(u.protocol!=='https:') return json(res,400,{error:'Only HTTPS image preview is allowed'}); const hostRecords=await publicHost(u.hostname); const r=await new Promise(resolve=>{const started=Date.now();const req2=https.get(u,{headers:{'User-Agent':'EmailGuard/31.2030.6 preview','Accept':'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'}},resp=>{const chunks=[];let size=0;resp.on('data',c=>{size+=c.length;if(size<=2*1024*1024)chunks.push(c);});resp.on('end',()=>resolve({status:resp.statusCode||0,headers:resp.headers,body:Buffer.concat(chunks)}));});req2.setTimeout(8000,()=>req2.destroy(new Error('Preview timeout')));req2.on('error',e=>resolve({error:e.message}));}); if(r.error) return json(res,502,{error:r.error}); if(r.status<200||r.status>=400) return json(res,r.status,{error:`Image returned HTTP ${r.status}`,status:r.status}); const ct=String(r.headers['content-type']||'application/octet-stream').split(';')[0]; if(!ct.startsWith('image/')) return json(res,415,{error:'Target did not return an image',contentType:ct}); res.writeHead(200,{'Content-Type':ct,'Cache-Control':'private, max-age=300','X-Image-Preview-Source':u.hostname}); return res.end(r.body); }
     if(url.pathname==='/api/capabilities') return json(res,200,capabilities());
-    if(url.pathname==='/api/scan-history') return json(res,200,{items:scanHistory.map(x=>({generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,health:x.health,summary:x.summary}))});
+    if(url.pathname==='/api/scan-history') return json(res,200,{items:scanHistory.map(x=>({scanId:x.scanId,domains:(x.domains||[]).map(d=>d.domain),issues:x.issues||[],generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,health:x.health,summary:x.summary}))});
+    if(url.pathname==='/api/preferences'){
+      if(!body || JSON.stringify(body).length>4000||Object.values(body).some(v=>!['number','string','boolean'].includes(typeof v)))return json(res,400,{error:'Invalid settings'});
+      const keys='theme size chunks mini zone profile timeoutMs maxRedirects maxImages scale live verifyImages showHeaders autosave domainCli ports'.split(' ');
+      await space.update(Object.fromEntries(Object.entries(body).filter(([k])=>keys.includes(k))));
+      return json(res,200,{ok:true});
+    }
+    if(url.pathname==='/api/scan-history/remove' && req.method==='POST'){
+      if(!Array.isArray(body.ids)||body.ids.length>50||!body.ids.every(i=>typeof i==='string'))return json(res,400,{error:'Invalid selection'});
+      await space.remove(body.ids);return json(res,200,{ok:true});
+    }
     if(url.pathname==='/api/scan-history/get') { const fp=String(body.fingerprint||''); const item=body.scanId?scanHistory.find(x=>x.scanId===body.scanId):scanHistory.findLast(x=>x.fingerprint===fp); return item?json(res,200,item):json(res,404,{error:'Historical scan not found'}); }
     if(url.pathname==='/api/evidence-graph') return json(res,200,evidenceGraph(body.scan||{}));
     if(url.pathname==='/api/campaign-compare') return json(res,200,compareCampaign(body.scans||[]));

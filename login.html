@@ -150,7 +150,7 @@
       *, *::before, *::after { transition-duration: .01ms !important; }
     }
   </style>
-</head>
+<style>body{font-family:Inter,Arial,sans-serif}form button[type=button]:not(.btn){background:transparent;border:0;color:#2563eb;cursor:pointer;padding:8px}details{margin:12px 0;font-size:14px}input,button{max-width:100%}</style></head>
 <body>
   <header class="container topbar">
     <a class="brand" href="/" aria-label="EmailGuard home">
@@ -273,5 +273,5 @@
     document.getElementById('send-otp').addEventListener('click',async()=>{const msg=document.getElementById('otp-msg');msg.textContent='Requesting code…';try{const r=await authPost('/api/auth/otp/request',{phone:document.getElementById('otp-phone').value});msg.textContent=`Code sent by ${r.data.channel}. It expires in 10 minutes.`}catch(e){msg.textContent=e.message}});
     document.getElementById('otp-form').addEventListener('submit',async e=>{e.preventDefault();const msg=document.getElementById('otp-msg');msg.textContent='Verifying…';try{await authPost('/api/auth/otp/verify',{phone:document.getElementById('otp-phone').value,code:document.getElementById('otp-code').value});location.assign('/dashboard.html')}catch(err){msg.textContent=err.message}});
   </script>
-</body>
+<script>for(const field of document.querySelectorAll('input[type=password]')){const b=document.createElement('button');b.type='button';b.textContent='Show password';b.onclick=()=>{field.type=field.type==='password'?'text':'password';b.textContent=field.type==='password'?'Show password':'Hide password'};field.after(b)}document.querySelector('#admin-form').insertAdjacentHTML('afterend','<details><summary>Forgot password?</summary>Contact the site owner to rotate the configured administrator password and restart the service. Never send a password by email.</details>')</script><script>fetch('/api/auth/me').then(r=>r.json()).then(d=>{if(d.providers)document.querySelector('#panel-login').insertAdjacentHTML('beforeend','<p>Google · '+d.providers.google+' / SMS OTP · '+d.providers.sms+'</p><details><summary>Forgot password?</summary>Contact the installation owner for recovery. Never share your password or OTP.</details>')}).catch(()=>{})</script><script>if(location.search.includes('expired=1'))document.querySelector('#subtitle').textContent='Session expired. Sign in again.'</script></body>
 </html>
