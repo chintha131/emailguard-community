@@ -875,7 +875,39 @@ function forensicsDashboard(){
 function redactValue(v){const s=String(v??''); if(s.length>12)return s.slice(0,4)+'â€¦'+s.slice(-4); return s?'<redacted>':''}
 async function rdapLookup(target,timeoutMs=8000){const d=domainOf(target)||String(target||'').trim();if(!d)return {status:'ERROR',reason:'Invalid domain'};const url=`https://rdap.org/domain/${encodeURIComponent(d)}`;try{const r=await httpProbe(url,{timeoutMs,maxRedirects:2});return {status:r.finalStatus===200?'PASS':r.finalStatus? 'WARNING':'TIMEOUT',url,finalStatus:r.finalStatus||0,bodyPreview:r.bodyPreview||''};}catch(e){return {status:'ERROR',error:e.message}}}
 async function dnsblCheck(target,timeoutMs=4000){const d=domainOf(target)||String(target||'').trim();if(!d)return {status:'ERROR',reason:'Invalid target'};let ips=[];try{ips=await localDnsResolve(d,'A',timeoutMs)}catch{} if(!ips.length)return {status:'UNVERIFIED',reason:'No public A record resolved'};return {status:'NOT_AVAILABLE',reason:'No DNSBL provider configured',ips};}
+const hosted = process.env.EMAILGUARD_HOSTED === '1';
+if (hosted && (!process.env.EMAILGUARD_ADMIN_EMAIL?.trim() ||
+    (process.env.EMAILGUARD_ADMIN_PASSWORD || '').trim().length < 16 ||
+    process.env.EMAILGUARD_ADMIN_PASSWORD === 'replace-with-a-long-random-secret')) {
+  throw new Error('Hosted mode requires admin email and a unique password of at least 16 characters.');
+}
+let attempts = 0;
+let resetAt = 0;
 async function route(req,res) {
+  if (hosted) {
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    const routePath = req.url.split('?')[0];
+    if (!/^\/[a-zA-Z0-9._/-]*$/.test(routePath) || routePath.includes('..') || routePath.includes('//') || routePath.includes('/./'))
+      return json(res,400,{error:'Invalid path'});
+    if (routePath === '/api/health' && req.method==='GET') return json(res,200,{ok:true});
+    if (req.method !== 'GET' && req.headers.origin !== 'https://' + req.headers.host)
+      return json(res,403,{error:'Same-origin HTTPS required'});
+    if (routePath.startsWith('/auth/') || routePath.startsWith('/api/auth/') &&
+        !['/api/auth/me','/api/auth/admin-login','/api/auth/logout'].includes(routePath))
+      return json(res,403,{error:'Hosted workspace requires Admin login.'});
+    if (routePath === '/api/auth/admin-login' && req.method==='POST') {
+      if (Date.now() >= resetAt) { resetAt=Date.now()+60000; attempts=0; }
+      if (++attempts > 12) return json(res,429,{error:'Retry in one minute.'});
+    }
+    if (req.method==='GET' && routePath==='/login.html') {
+      const html = fs.readFileSync(path.join(ROOT,'login.html'),'utf8')
+        .replace('</body>',`<script>show('admin');document.querySelectorAll('.tab,[data-show]').forEach(el=>el.hidden=true)</script></body>`);
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
+      return res.end(html);
+    }
+    if (routePath.startsWith('/public/')) return json(res,404,{error:'Not found'});
+  }
   if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
   const url=new URL(req.url,'http://127.0.0.1');
   if(req.method==='GET' && url.pathname==='/api/health') return json(res,200,{ok:true,version:VERSION,node:process.version,time:now()});
@@ -1008,5 +1040,5 @@ server.on('error', (err) => {
 });
 
 
-server.listen(PORT,'127.0.0.1',()=>console.log(`EMAILGUARD V${VERSION} listening at http://127.0.0.1:${PORT}`));
+server.listen(PORT,hosted?'0.0.0.0':'127.0.0.1',()=>console.log(`EMAILGUARD V${VERSION} listening at http://${hosted?'0.0.0.0':'127.0.0.1'}:${PORT}`));
 
