@@ -70,18 +70,18 @@
             <div class="forensics-subtitle">Analyze real campaign scans, compare evidence, inspect issues, and audit diagnostic activity. No synthetic campaign metrics are displayed.</div>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" class="forensics-primary" onclick="runNewCampaignScan()"><i class="fa-solid fa-play mr-1"></i>RUN NEW CAMPAIGN SCAN</button>
-            <button type="button" class="forensics-btn" onclick="showForensicsHelp()"><i class="fa-solid fa-circle-info mr-1"></i>HELP</button>
+            <button type="button" class="forensics-primary" onclick="runNewCampaignScan()"><i class="fa-solid fa-play mr-1"></i>New scan</button>
+            <button type="button" class="forensics-btn" onclick="showForensicsHelp()"><i class="fa-solid fa-circle-info mr-1"></i>Help</button>
           </div>
         </div>
 
         <div class="forensics-metrics" id="forensics-metrics">
-          <div class="forensic-metric"><span>TOTAL CAMPAIGNS</span><b id="fm-campaigns">0</b><small>stored scan records</small></div>
-          <div class="forensic-metric"><span>DOMAINS ANALYZED</span><b id="fm-domains">0</b><small>observed URL domains</small></div>
-          <div class="forensic-metric"><span>EMAILS SCANNED</span><b id="fm-emails">0</b><small>completed campaign scans</small></div>
-          <div class="forensic-metric danger"><span>ISSUES FOUND</span><b id="fm-issues">0</b><small>recorded across scans</small></div>
-          <div class="forensic-metric"><span>PROVIDERS CONNECTED</span><b id="fm-providers">0</b><small id="fm-providers-detail">provider integration evidence only</small></div>
-          <div class="forensic-metric"><span>LAST SCAN</span><b id="fm-last">N/A</b><small id="fm-last-detail">no scan loaded</small></div>
+          <div class="forensic-metric"><span>Total campaigns</span><b id="fm-campaigns">0</b><small>stored scan records</small></div>
+          <div class="forensic-metric"><span>Domains analyzed</span><b id="fm-domains">0</b><small>observed URL domains</small></div>
+          <div class="forensic-metric"><span>Emails scanned</span><b id="fm-emails">0</b><small>completed campaign scans</small></div>
+          <div class="forensic-metric danger"><span>Issues found</span><b id="fm-issues">0</b><small>recorded across scans</small></div>
+          <div class="forensic-metric"><span>Providers connected</span><b id="fm-providers">0</b><small id="fm-providers-detail">provider integration evidence only</small></div>
+          <div class="forensic-metric"><span>Last scan</span><b id="fm-last">N/A</b><small id="fm-last-detail">no scan loaded</small></div>
         </div>
 
         <section id="v31-operations-console" class="mt-2 border border-slate-800 bg-[#071017]">
@@ -124,7 +124,7 @@
       <div class="text-amber-300 font-bold mb-2">GMAIL SEED HEALTH</div>
       <div class="text-[9px] text-slate-400 mb-2">Mailbox placement requires an authorized Gmail API/IMAP connector.</div>
       <button type="button" class="evidence-action" onclick="runSeedHealth()">CHECK CONNECTOR STATE</button>
-      <pre id="seed-health-result" class="mt-2 max-h-40 overflow-auto text-[9px] text-slate-400">NOT_TESTED</pre>
+      <pre id="seed-health-result" class="mt-2 max-h-40 overflow-auto text-[9px] text-slate-400">Not tested</pre>
     </div>
     <div class="col-span-12 panel-border p-2">
       <div class="text-amber-300 font-bold mb-2">WARMUP MONITORING / PLANNING</div>
@@ -135,7 +135,7 @@
         <button type="button" class="evidence-action col-span-6 md:col-span-2" onclick="v31RecordWarmup()">RECORD OBSERVATION</button>
         <button type="button" class="evidence-action col-span-6 md:col-span-3" onclick="v31LoadWarmup()">LOAD OBSERVATIONS</button>
       </div>
-      <pre id="v31-warmup-result" class="mt-2 max-h-48 overflow-auto text-[9px] text-slate-400">NOT_TESTED</pre>
+      <pre id="v31-warmup-result" class="mt-2 max-h-48 overflow-auto text-[9px] text-slate-400">Not tested</pre>
     </div>
   </div>
 </section>
@@ -170,17 +170,17 @@
 
         <div class="forensics-lower-grid">
           <section class="forensic-panel tall">
-            <div class="forensic-panel-title"><span><i class="fa-regular fa-clock mr-1"></i>RECENT CAMPAIGNS</span><button type="button" class="forensic-link" onclick="refreshForensicsDashboard()">REFRESH</button></div>
+            <div class="forensic-panel-title"><span><i class="fa-regular fa-clock mr-1"></i>Recent campaigns</span><button type="button" class="forensic-link" onclick="refreshForensicsDashboard()">REFRESH</button></div>
             <div id="forensics-recent" class="forensic-table-wrap"><div class="forensic-empty"><i class="fa-regular fa-folder-open"></i><b>No campaign scans yet.</b><span>Run a campaign scan to populate this table.</span></div></div>
           </section>
           <section class="forensic-panel tall">
-            <div class="forensic-panel-title"><span><i class="fa-solid fa-triangle-exclamation mr-1"></i>TOP ISSUES IN RANGE</span><span id="forensics-issue-state" class="text-slate-500">0 ISSUES</span></div>
+            <div class="forensic-panel-title"><span><i class="fa-solid fa-triangle-exclamation mr-1"></i>Top issues in range</span><span id="forensics-issue-state" class="text-slate-500">0 ISSUES</span></div>
             <div id="forensics-top-issues" class="forensic-table-wrap"><div class="forensic-empty"><i class="fa-regular fa-file-lines"></i><b>No issues found yet.</b><span>Issues appear here only after real campaign scans.</span></div></div>
           </section>
         </div>
 
         <section class="forensic-panel">
-          <div class="forensic-panel-title"><span><i class="fa-solid fa-terminal mr-1"></i>RECENT ACTIVITY</span><span id="forensics-activity-state" class="text-slate-500">NO ACTIVITY</span></div>
+          <div class="forensic-panel-title"><span><i class="fa-solid fa-terminal mr-1"></i>Recent activity</span><span id="forensics-activity-state" class="text-slate-500">NO ACTIVITY</span></div>
           <div id="forensics-activity" class="forensic-activity">No diagnostic activity recorded yet.</div>
         </section>
 
@@ -200,32 +200,32 @@
       <section class="bg-[#080c10] panel-border p-2.5 rounded-sm space-y-2">
         <div class="flex justify-between items-center border-b border-slate-800 pb-1.5">
           <span class="font-bold text-amber-400 text-xs flex items-center gap-1.5">
-            <i class="fa-solid fa-code text-amber-500"></i>RAW EMAIL SOURCE (RFC822 / MIME / HTML) & EXPECTED CLIENT CONFIG
+            <i class="fa-solid fa-code text-amber-500"></i>Email source & expected URLs
           </span>
           <div class="flex space-x-2 text-[9.5px]">
             <button type="button" onclick="loadSampleEML()" class="text-cyan-400 hover:underline font-mono">
-              <i class="fa-solid fa-file-import mr-1"></i>[LOAD SAMPLE CAMPAIGN EML]
+              <i class="fa-solid fa-file-import mr-1"></i>Load sample
             </button>
             <button type="button" onclick="clearScannerInputs()" class="text-slate-400 hover:text-rose-400 font-mono">
-              <i class="fa-solid fa-rotate-right mr-1"></i>[CLEAR INPUTS]
+              <i class="fa-solid fa-rotate-right mr-1"></i>Clear inputs
             </button>
           </div>
         </div>
 
         <div class="grid grid-cols-12 gap-2">
           <div class="col-span-12 lg:col-span-7 flex flex-col space-y-1">
-            <label class="text-[9.5px] text-slate-400">PASTE RAW EMAIL SOURCE (EML / MIME MULTIPART / HTML):</label>
+            <label class="text-[9.5px] text-slate-400">Email source (EML, MIME or HTML)</label>
             <textarea id="raw-email-input" class="w-full bg-[#0d1218] border border-slate-700 p-2 text-[10px] text-amber-300 font-mono h-24 focus:border-amber-500 focus:outline-none resize-none" placeholder="Paste RFC822 EML source code, MIME multipart, or campaign HTML here..."></textarea>
           </div>
 
           <div class="col-span-12 lg:col-span-5 flex flex-col justify-between space-y-1">
             <div>
-              <label class="text-[9.5px] text-slate-400">EXPECTED CLIENT TARGET URL (FOR PARAMETER AUDIT):</label>
+              <label class="text-[9.5px] text-slate-400">Expected tracking URL</label>
               <input type="text" id="expected-url-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-amber-300 font-mono focus:border-amber-500 focus:outline-none" value="" placeholder="https://brand.example/target?param=value" />
                <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 mt-1.5">
-                 <input type="text" id="expected-landing-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="EXPECTED FINAL LANDING URL (OPTIONAL)" />
-                 <input type="text" id="manual-pixel-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="OPEN PIXEL URL (OPTIONAL)" />
-                 <input type="text" id="test-recipient-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="TEST RECIPIENT / SEED MAILBOX (OPTIONAL)" />
+                 <label for="expected-landing-input">Expected landing URL (optional)</label><input type="text" id="expected-landing-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="EXPECTED FINAL LANDING URL (OPTIONAL)" />
+                 <label for="manual-pixel-input">Tracking pixel URL (optional)</label><input type="text" id="manual-pixel-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="OPEN PIXEL URL (OPTIONAL)" />
+                 <label for="test-recipient-input">Test recipient (optional)</label><input type="text" id="test-recipient-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="TEST RECIPIENT / SEED MAILBOX (OPTIONAL)" />
                  <label class="flex items-center gap-2 p-1.5 border border-slate-700 bg-[#0d1218] text-[9.5px] text-slate-400">
                    <input id="live-diagnostics-input" type="checkbox" class="accent-amber-500" />
                    Live DNS / HTTP / TLS · May trigger tracking
@@ -244,7 +244,7 @@
             <div class="flex space-x-2 pt-1">
               <button type="button" onclick="runCampaignScan()" class="flex-1 amber-header py-2 font-bold text-xs hover:bg-amber-400 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg">
                 <i class="fa-solid fa-play text-sm"></i>
-                <span>EXECUTE 12-STAGE SCANNER</span>
+                <span>Run scan</span>
               </button>
             </div>
           </div>
@@ -258,11 +258,11 @@
         <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">01</span> DELIVERY & RECEPTION TEST
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">01</span> Delivery
             </span>
-            <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 border border-slate-700 font-bold">NOT_TESTED</span>
+            <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 border border-slate-700 font-bold">Not tested</span>
           </div>
-          <div id="stage01-body" class="space-y-1.5 text-[10px] font-mono"><div class="text-slate-500">Mailbox placement: NOT_TESTED — a real authorized mailbox/IMAP/API connector is required. No delivery or inbox placement is inferred from an EML file.</div>
+          <div id="stage01-body" class="space-y-1.5 text-[10px] font-mono"><div class="text-slate-500">Mailbox placement: Not tested — a real authorized mailbox/IMAP/API connector is required. No delivery or inbox placement is inferred from an EML file.</div>
         </div>
         </div>
 
@@ -270,9 +270,9 @@
         <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">02</span> RAW RFC822 / EML PARSER
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">02</span> Message headers
             </span>
-            <span id="stage02-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+            <span id="stage02-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">Not tested</span>
           </div>
           <div id="stage02-body" class="space-y-1 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded max-h-[90px] overflow-y-auto"><div class="text-slate-500">No EML source loaded. MIME parsing has not run.</div>
         </div>
@@ -282,9 +282,9 @@
         <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">03</span> AUTHENTICATION PIPELINE
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">03</span> Authentication
             </span>
-            <span id="stage03-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+            <span id="stage03-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">Not tested</span>
           </div>
           <div id="stage03-body" class="space-y-1 text-[10px] font-mono"><div class="text-slate-500">No authentication evidence loaded. SPF/DKIM/DMARC results will be rendered from message headers and/or live DNS checks after a scan.</div>
         </div>
@@ -316,7 +316,7 @@
         <div class="col-span-12 lg:col-span-6 stage-card span-half long space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">04</span> OPEN TRACKING PIXEL ANALYZER
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">04</span> Open tracking
             </span>
             <span id="stage04-badge" class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
           </div>
@@ -338,7 +338,7 @@
         <div class="col-span-12 stage-card span-full long space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">05</span> CLICK TRACKING & REDIRECT CHAIN VISUALIZER
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">05</span> Links & redirects
             </span>
             <span id="stage05-badge" class="text-[9px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
           </div>
@@ -350,9 +350,9 @@
         <div class="col-span-12 stage-card span-full long space-y-2 border-amber-500/50">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">06</span> TRACKING PARAMETER AUDIT & COMPARISON ENGINE
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">06</span> Tracking parameters
             </span>
-            <span id="stage06-badge" class="text-[9px] bg-rose-950 text-rose-300 border border-rose-800 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+            <span id="stage06-badge" class="text-[9px] bg-rose-950 text-rose-300 border border-rose-800 px-1.5 py-0.5 font-bold">Not tested</span>
           </div>
           <div id="stage06-body" class="space-y-2 text-[10px] font-mono"><div class="text-slate-500">No parameter comparison has run. Provide an expected URL and run a scan to compare observed parameters.</div>
         </div>
@@ -362,7 +362,7 @@
         <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">07</span> TRACKING DOMAIN HEALTH
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">07</span> Domain health
             </span>
             <span id="stage07-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
           </div>
@@ -374,7 +374,7 @@
         <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">08</span> LANDING PAGE DIAGNOSTICS
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">08</span> Landing page
             </span>
             <span id="stage08-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 font-bold">NOT TESTED</span>
           </div>
@@ -386,19 +386,19 @@
         <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">09</span> EVENT CORRELATION MATRIX
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">09</span> Event correlation
             </span>
-            <span id="stage09-badge" class="text-[9px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+            <span id="stage09-badge" class="text-[9px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 font-bold">Not tested</span>
           </div>
-          <div id="stage09-body" class="space-y-1 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded"><div class="text-slate-500">No event telemetry connected. Delivery, open, click, inbox, spam, and event-DB states remain UNVERIFIED/NOT_TESTED until an authorized provider or mailbox connector supplies evidence.</div>
+          <div id="stage09-body" class="space-y-1 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded"><div class="text-slate-500">No event telemetry connected. Delivery, open, click, inbox, spam, and event-DB states remain UNVERIFIED/Not tested until an authorized provider or mailbox connector supplies evidence.</div>
         </div>
         </div>
 
 <!-- STAGE 10: CAMPAIGN DELIVERY TIMELINE -->
         <div class="col-span-12 lg:col-span-6 stage-card span-half standard space-y-2">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
-            <span class="font-bold text-amber-400 text-xs flex items-center gap-1"><span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">10</span> CAMPAIGN DELIVERY TIMELINE</span>
-            <span id="stage10-badge" class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 border border-slate-700 font-bold">NOT_TESTED</span>
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1"><span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">10</span> Delivery timeline</span>
+            <span id="stage10-badge" class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.5 border border-slate-700 font-bold">Not tested</span>
           </div>
           <div id="stage10-body" class="space-y-1 text-[9.5px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded"><div class="text-slate-500">No delivery timeline observed. Mailbox/event telemetry is not connected.</div>
         </div>
@@ -407,8 +407,8 @@
 <!-- STAGE 11: ROOT CAUSE ANALYSIS ENGINE -->
         <div class="col-span-12 lg:col-span-8 stage-card span-large xlong space-y-2 border-rose-500/50">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
-            <span class="font-bold text-amber-400 text-xs flex items-center gap-1"><span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">11</span> ROOT CAUSE ANALYSIS ENGINE</span>
-            <span id="stage11-badge" class="text-[9px] bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 font-bold">NOT_TESTED</span>
+            <span class="font-bold text-amber-400 text-xs flex items-center gap-1"><span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">11</span> Root causes</span>
+            <span id="stage11-badge" class="text-[9px] bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 font-bold">Not tested</span>
           </div>
           <div id="stage11-body" class="space-y-2 text-[10px] font-mono"><div class="text-slate-500">No root-cause findings until a scan produces evidence.</div>
         </div>
@@ -418,7 +418,7 @@
         <div class="col-span-12 lg:col-span-4 stage-card span-small xlong space-y-2 flex flex-col justify-between">
           <div class="flex justify-between items-center border-b border-slate-800 pb-1">
             <span class="font-bold text-amber-400 text-xs flex items-center gap-1">
-              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">12</span> REPORTING & EXPORTS
+              <span class="amber-header px-1.5 py-0.5 text-[9px] mr-1">12</span> Reports & exports
             </span>
             <span id="stage12-badge" class="text-[9px] bg-slate-800 text-slate-300 border border-slate-700 px-1.5 py-0.5 font-bold">NO SCAN</span>
           </div>
@@ -441,19 +441,19 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- VIEW 2: BULK RECIPIENT VERIFIER PANEL                               -->
+    <!-- VIEW 2: Bulk verification PANEL                               -->
     <!-- =================================================================== -->
     <div id="view-bulk" data-eg-view="bulk" class="col-span-12 hidden flex-col space-y-2 overflow-y-auto">
       <div class="bg-[#080c10] panel-border p-2 flex flex-wrap items-center justify-between gap-2 rounded-sm">
         <div class="flex items-center space-x-2">
-          <span class="amber-header px-2 py-0.5 text-xs font-bold">BULK RECIPIENT VERIFIER</span>
+          <span class="amber-header px-2 py-0.5 text-xs font-bold">Bulk verification</span>
           <span class="text-slate-400 text-[10px]">PIPELINE: <strong class="text-emerald-400">SYNTAX → DNS MX → DISPOSABLE → ROLE → ENTROPY → PROVIDER</strong></span><span class="text-amber-400 text-[9px] ml-2">MAILBOX EXISTENCE IS NOT VERIFIED</span>
         </div>
         <div class="flex flex-wrap gap-1 text-[10px]">
-          <button type="button" id="batch-start" onclick="startBulkVerification()" class="amber-header px-3 py-1 font-bold"><i class="fa-solid fa-play mr-1"></i>START BATCH</button>
+          <button type="button" id="batch-start" onclick="startBulkVerification()" class="amber-header px-3 py-1 font-bold"><i class="fa-solid fa-play mr-1"></i>Start batch</button>
           <button type="button" id="batch-pause" onclick="pauseBulkVerification()" class="bg-[#141b22] text-slate-300 border border-slate-700 px-3 py-1 font-bold hover:text-amber-400"><i class="fa-solid fa-pause mr-1"></i>PAUSE</button>
-          <button class="evidence-action" id="batch-stop" onclick="stopBulkVerification()">STOP</button>
-          <button class="evidence-action" id="batch-retry" onclick="retryBulkVerification()">RETRY FAILED</button>
+          <button class="evidence-action" id="batch-stop" onclick="stopBulkVerification()">Stop</button>
+          <button class="evidence-action" id="batch-retry" onclick="retryBulkVerification()">Retry failed</button>
           <button class="evidence-action" onclick="excelBulk()">EXCEL XML</button><button type="button" onclick="exportBulkResults()" class="bg-[#141b22] text-amber-400 border border-amber-500/40 px-3 py-1 font-bold hover:bg-amber-500 hover:text-black"><i class="fa-solid fa-download mr-1"></i>EXPORT CSV</button>
         </div>
       </div>
@@ -495,7 +495,7 @@
                   <th class="p-2">STATUS</th>
                 </tr>
               </thead>
-              <tbody id="bulk-results-tbody" class="divide-y divide-slate-800/60 font-mono"><tr><td colspan="6" class="p-3 text-center text-slate-600">NO RESULTS — RUN START BATCH</td></tr></tbody>
+              <tbody id="bulk-results-tbody" class="divide-y divide-slate-800/60 font-mono"><tr><td colspan="6" class="p-3 text-center text-slate-600">NO RESULTS — RUN Start batch</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -507,7 +507,7 @@
     <!-- =================================================================== -->
     <div id="view-issues" data-eg-view="issues" class="col-span-12 hidden flex-col space-y-2 overflow-y-auto">
       <div class="bg-[#080c10] panel-border p-2 flex items-center justify-between rounded-sm">
-        <span class="amber-header px-2 py-0.5 text-xs font-bold">ISSUE CENTER & ROOT-CAUSE EVIDENCE DESK</span>
+        <span class="amber-header px-2 py-0.5 text-xs font-bold">Issues center</span>
         <span class="text-slate-400 text-[10px]">FINDINGS: <strong id="issue-count-label" class="text-slate-400">0 // RUN SCAN</strong></span>
       </div>
 

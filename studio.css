@@ -90,3 +90,30 @@ input[type=file]{font-size:13px}.stage-card{padding-top:6px}.stage-card>.flex{ma
 #view-history tr>button,.scroll tr>button{margin:8px}
 .note strong,.text-rose-400,.invalid td{color:var(--red)}
 @media(max-width:500px){.forensic-metric{min-height:124px}.forensic-metric small{font-size:12px}.forensic-metric>span{letter-spacing:0}.eg-drawer-panel{max-width:100%}}
+/* Frosted aura */
+body{--rail:240px;--bg:#13222b;--side:#182c36;--card:#203844;--line:#456270;--text:#fff;--sub:#d4dde2;--accent:#a2d4ed;--active:#385769;--info:#82b9ff;--warn:#ffb65e;--red:#ff9b9b;--green:#6ee7b7}
+body.light{--bg:#edf2f5;--side:white;--card:#fff;--line:#d4dde2;--sub:#455e6b;--text:#162f3c;--active:#dce9ef;--accent:#345d72;--info:#1559b1;--warn:#a14b06;--green:#06714d;--red:#bd303b}
+nav{scrollbar-color:#a2a2a2 transparent;scrollbar-width:thin;padding:10px}
+nav::-webkit-scrollbar{width:5px}nav::-webkit-scrollbar-thumb{background:#a2a2a2;border-radius:8px}
+nav summary{padding:12px 7px 6px;font-size:12px;letter-spacing:.4px;text-transform:none}
+nav button{padding-block:7px}nav>button:first-child{position:sticky;top:-10px;background:var(--side);z-index:1}
+nav button[aria-selected=true],button.forensics-primary,button.amber-header,button[onclick="runCampaignScan()"],button[onclick="saveSettings()"],button[aria-selected=true]{background:#456879;color:white}
+nav button[aria-selected=true]{box-shadow:inset 4px 0 #a5d8e9}
+h1{font-size:27px}h2{font-size:18px}main.grid{padding-top:16px}.forensics-shell{gap:16px}.forensics-shell>.row{margin:0}
+.telemetry-bar{margin:0;gap:8px;justify-content:flex-start;font-size:14px}
+.telemetry-item{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+.telemetry-item:first-child{display:none}.telemetry-item b{color:var(--info)}
+.telemetry-item[data-status=pass] b{color:var(--green)}.telemetry-item[data-status=fail] b{color:var(--red)}
+.evidence-wrap{margin:14px 24px 0}.evidence-wrap>summary{color:var(--sub);font-size:14px;padding:6px 0}
+.evidence-wrap.empty-scan .telemetry-bar{display:none}.empty-scan summary{list-style:none;cursor:default}
+.forensic-metric{border-top:3px solid var(--tone,var(--info));padding:16px}
+.forensic-metric svg{color:var(--tone,var(--info))}.forensic-metric:nth-child(2),.forensic-metric:nth-child(3){--tone:var(--green)}.forensic-metric:nth-child(4){--tone:var(--red)}.forensic-metric:nth-child(5){--tone:var(--warn)}.forensic-metric:last-child{--tone:#5c7e8f}
+#fm-last{line-height:1.45;margin:auto 0}
+button.meter{width:100%;padding:8px 10px;background:var(--bg);margin:6px 0;text-align:left;border:1px solid transparent}
+button.meter:hover{border-color:#5c7e8f}button.meter progress{height:12px;accent-color:#5c7e8f}
+#severity .meter progress{accent-color:#3786ef}#severity [data-key^=WARN] progress,#severity [data-key=MEDIUM] progress{accent-color:#ef8821}
+#severity :is([data-key=HIGH],[data-key=CRITICAL],[data-key=ERROR]) progress{accent-color:#e34950}
+#severity [data-key=LOW] progress{accent-color:#14a776}
+.close-nav{display:none}.forensic-table-wrap,.scroll{overscroll-behavior-inline:contain;scrollbar-width:thin}
+@media(max-width:950px){.close-nav{display:flex;position:absolute;top:10px;right:10px;width:44px;font-size:24px;z-index:3;justify-content:center;background:var(--side)}.evidence-wrap{margin:10px 14px 0}}
+@media(max-width:650px){.forensic-metric{padding:11px;min-height:0}.forensic-metric>svg{display:block;position:static;width:17px;height:17px}.forensic-metric>b{font-size:25px}.telemetry-bar{display:grid;grid-template-columns:1fr 1fr}.telemetry-item:nth-child(n+5){grid-column:1/-1}.scroll table,.scroll tbody,.scroll tr,.scroll td{display:block;width:100%}.scroll thead{display:block}.scroll thead th:not(:first-child){display:none}.scroll tr{padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}.scroll td{display:grid;grid-template-columns:32% 1fr;gap:6px}.scroll td:before{content:attr(data-label);color:var(--sub);font-weight:600}.scroll td:first-child:before{content:'Select'}.scroll th:first-child:after{content:' Select filtered'}h1{font-size:24px}}

@@ -150,7 +150,11 @@
       *, *::before, *::after { transition-duration: .01ms !important; }
     }
   </style>
-<style>body{font-family:Inter,Arial,sans-serif}form button[type=button]:not(.btn){background:transparent;border:0;color:#2563eb;cursor:pointer;padding:8px}details{margin:12px 0;font-size:14px}input,button{max-width:100%}</style></head>
+<style>body{font-family:Inter,Arial,sans-serif}form button[type=button]:not(.btn){background:transparent;border:0;color:#2563eb;cursor:pointer;padding:8px}details{margin:12px 0;font-size:14px}input,button{max-width:100%}</style><style>
+body{background:#eef3f5;color:#193440}button.btn:not(.secondary),.brand-mark{background:#456879;color:white;border-color:#456879}
+#email-access{border:1px solid #a2a2a2;border-radius:12px;padding:14px;color:#28495a;background:white}
+#email-access summary{cursor:pointer;font-weight:600}#code-form:not([hidden]){display:grid;gap:10px}#code-form[hidden]{display:none}
+</style></head>
 <body>
   <header class="container topbar">
     <a class="brand" href="/" aria-label="EmailGuard home">
@@ -250,7 +254,14 @@
           </form>
         </section>
 
-        <p class="foot"><a href="/">← Back to website</a></p>
+        <details id="email-access"><summary>Create account or sign in with email OTP</summary>
+<p id="code-note" role="status">Checking email delivery…</p>
+<form id="code-form" hidden>
+<label for="code-email">Approved email address</label><input id="code-email" autocomplete="email" type="email" required>
+<button class="btn" id="send-code" type="button">Send code</button>
+<label for="code-value">Six-digit code</label><input id="code-value" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+<button class="btn" type="submit">Verify and continue</button></form></details>
+<p class="foot"><a href="/">← Back to website</a></p>
         <div class="secure-note"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 7V5a4 4 0 1 1 8 0v2m-9 0h10v7H3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg> Your session is handled by the EmailGuard server.</div>
       </div>
     </section>
@@ -273,5 +284,22 @@
     document.getElementById('send-otp').addEventListener('click',async()=>{const msg=document.getElementById('otp-msg');msg.textContent='Requesting code…';try{const r=await authPost('/api/auth/otp/request',{phone:document.getElementById('otp-phone').value});msg.textContent=`Code sent by ${r.data.channel}. It expires in 10 minutes.`}catch(e){msg.textContent=e.message}});
     document.getElementById('otp-form').addEventListener('submit',async e=>{e.preventDefault();const msg=document.getElementById('otp-msg');msg.textContent='Verifying…';try{await authPost('/api/auth/otp/verify',{phone:document.getElementById('otp-phone').value,code:document.getElementById('otp-code').value});location.assign('/dashboard.html')}catch(err){msg.textContent=err.message}});
   </script>
-<script>for(const field of document.querySelectorAll('input[type=password]')){const b=document.createElement('button');b.type='button';b.textContent='Show password';b.onclick=()=>{field.type=field.type==='password'?'text':'password';b.textContent=field.type==='password'?'Show password':'Hide password'};field.after(b)}document.querySelector('#admin-form').insertAdjacentHTML('afterend','<details><summary>Forgot password?</summary>Contact the site owner to rotate the configured administrator password and restart the service. Never send a password by email.</details>')</script><script>fetch('/api/auth/me').then(r=>r.json()).then(d=>{if(d.providers)document.querySelector('#panel-login').insertAdjacentHTML('beforeend','<p>Google · '+d.providers.google+' / SMS OTP · '+d.providers.sms+'</p><details><summary>Forgot password?</summary>Contact the installation owner for recovery. Never share your password or OTP.</details>')}).catch(()=>{})</script><script>if(location.search.includes('expired=1'))document.querySelector('#subtitle').textContent='Session expired. Sign in again.'</script></body>
+<script>for(const field of document.querySelectorAll('input[type=password]')){const b=document.createElement('button');b.type='button';b.textContent='Show password';b.onclick=()=>{field.type=field.type==='password'?'text':'password';b.textContent=field.type==='password'?'Show password':'Hide password'};field.after(b)}document.querySelector('#admin-form').insertAdjacentHTML('afterend','<details><summary>Forgot password?</summary>Contact the site owner to rotate the configured administrator password and restart the service. Never send a password by email.</details>')</script><script>fetch('/api/auth/me').then(r=>r.json()).then(d=>{if(d.providers)document.querySelector('#panel-login').insertAdjacentHTML('beforeend','<p>Google · '+d.providers.google+' / SMS OTP · '+d.providers.sms+'</p><details><summary>Forgot password?</summary>Contact the installation owner for recovery. Never share your password or OTP.</details>')}).catch(()=>{})</script><script>if(location.search.includes('expired=1'))document.querySelector('#subtitle').textContent='Session expired. Sign in again.'</script><script>
+const codeForm=document.querySelector('#code-form'),sendCode=document.querySelector('#send-code'),address=document.querySelector('#code-email'),note=document.querySelector('#code-note'),pin=document.querySelector('#code-value');
+fetch('/api/auth/me').then(r=>r.json()).then(d=>{
+ codeForm.hidden=!d.emailCode;
+ note.textContent=d.emailCode?'Approved users only. First verification creates a separate personal workspace.':'Email code delivery is not configured. Contact the site owner.';
+}).catch(()=>note.textContent='Unable to check email service.');
+sendCode.onclick=async()=>{
+ if(!address.reportValidity())return;
+ sendCode.disabled=true;note.textContent='Requesting code…';
+ try{await authPost('/api/auth/email/request',{email:address.value});note.textContent='If approved, check your inbox. Code expires in 10 minutes. Admins use Admin sign in.';pin.focus()}
+ catch(e){note.textContent=e.message}finally{sendCode.disabled=false}
+};
+codeForm.onsubmit=async e=>{
+ e.preventDefault();
+ try{await authPost('/api/auth/email/verify',{email:address.value,code:pin.value});location.assign('/dashboard.html')}
+ catch(err){note.textContent=err.message}
+};
+</script></body>
 </html>

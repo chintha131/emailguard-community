@@ -48,3 +48,9 @@ python qa/actions.py
 ```
 
 The Python suites use ports 18855, 18857, 18859 and 18861 and temporary user stores. They overwrite QA screenshots and test logs. Set CHROME to a compatible executable path only if overriding the installed test browser. The network interruption tests deliberately abort one request per viewport. See QA.md for coverage and limits.
+
+## Frosted Aura and verified email access
+
+Set RESEND_API_KEY, EMAILGUARD_FROM (verified sender address) and EMAILGUARD_OTP_EMAILS (comma-separated approved mailbox addresses) in server secrets. Never include the administrator address. Restart after configuration. Open Create account or sign in with email OTP. Each approved address gets a separate workspace on first verification. It cannot access an existing local password account or administrator workspace. There is no public registration on Render. Codes expire after 10 minutes and five guesses, with a one-minute resend cooldown and five sends per address per hour. Restarts invalidate codes. Run node tests/email-code.cjs for an isolated delivery-adapter test. Production mail delivery requires separate verification.
+
+The UI uses Frosted Aura by default. Saved theme choices take precedence. Select Dashboard, then Tool availability to inspect the current storage mode. On Render, provision and configure a private PostgreSQL connection before relying on persistent reports.

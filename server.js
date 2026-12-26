@@ -19,6 +19,7 @@ const security=require('./lib/security');
 const {createAuth}=require('./lib/auth');
 try{for(const line of fs.readFileSync(path.join(ROOT,'.env'),'utf8').split(/\r?\n/)){const m=line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);if(m&&!Object.prototype.hasOwnProperty.call(process.env,m[1]))process.env[m[1]]=m[2].replace(/^(["'])(.*)\1$/,'$2')}}catch(e){if(e.code!=='ENOENT')console.error('Unable to read local .env configuration:',e.message)}
 const auth=createAuth({onOtp:({phone,code})=>console.log(`[DEV OTP] Phone ending ${phone.slice(-4)}: ${code}`)});
+const emailCode=require('./lib/email-code')({session:auth.startSession});
 const workspaces=require('./lib/workspaces');
 const {classify}=require('./lib/mail-route');
 
@@ -913,7 +914,7 @@ async function route(req,res) {
     if (req.method !== 'GET' && req.headers.origin !== 'https://' + req.headers.host)
       return json(res,403,{error:'Same-origin HTTPS required'});
     if (routePath.startsWith('/auth/') || routePath.startsWith('/api/auth/') &&
-        !['/api/auth/me','/api/auth/admin-login','/api/auth/logout'].includes(routePath))
+        !['/api/auth/email/request','/api/auth/email/verify','/api/auth/me','/api/auth/admin-login','/api/auth/logout'].includes(routePath))
       return json(res,403,{error:'Hosted workspace requires Admin login.'});
     if (routePath === '/api/auth/admin-login' && req.method==='POST') {
       if (Date.now() >= resetAt) { resetAt=Date.now()+60000; attempts=0; }
@@ -933,12 +934,14 @@ async function route(req,res) {
   if(req.method==='GET' && url.pathname==='/api/admin/whoami'){const user=auth.current(req);if(!user)return json(res,401,{error:'Sign in is required.'});if(user.role!=='admin')return json(res,403,{error:'Administrator access is required.'});return json(res,200,{role:user.role,email:user.email})}
   if(req.method==='GET' && url.pathname==='/auth/google'){const result=auth.googleStart(res);if(result){res.writeHead(302,{Location:'/login.html?authError=google-setup','Cache-Control':'no-store'});return res.end()}return}
   if(req.method==='GET' && url.pathname==='/auth/google/callback'){const result=await auth.googleCallback(req,url,res);if(result){res.writeHead(302,{Location:'/login.html?authError=google-failed','Cache-Control':'no-store'});return res.end()}return}
-  if(req.method==='GET' && url.pathname==='/api/auth/me'){const user=auth.current(req);return json(res,200,{authenticated:!!user,user:user||null,providers:{google:!hosted&&process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET&&process.env.GOOGLE_REDIRECT_URI?'configured':'unavailable',sms:!hosted&&process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_VERIFY_SERVICE_SID?'configured':'unavailable'}})}
+  if(req.method==='GET' && url.pathname==='/api/auth/me'){const user=auth.current(req);return json(res,200,{authenticated:!!user,user:user||null,emailCode:emailCode.ready,providers:{google:!hosted&&process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET&&process.env.GOOGLE_REDIRECT_URI?'configured':'unavailable',sms:!hosted&&process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_VERIFY_SERVICE_SID?'configured':'unavailable'}})}
   if(req.method==='POST' && url.pathname.startsWith('/api/auth/')){
     try{
       if(req.headers.origin){const origin=new URL(req.headers.origin);if(origin.host!==req.headers.host)return json(res,403,{error:'Cross-origin request blocked.'})}
       const body=await readBody(req);let result;
-      if(url.pathname==='/api/auth/register')result=await auth.register(body);
+      if(url.pathname==='/api/auth/email/request')result=await emailCode.request(body);
+      else if(url.pathname==='/api/auth/email/verify')result=emailCode.verify(body,res);
+      else if(url.pathname==='/api/auth/register')result=await auth.register(body);
       else if(url.pathname==='/api/auth/login')result=await auth.login({...body,role:'user'},res);
       else if(url.pathname==='/api/auth/admin-login')result=await auth.login({...body,role:'admin'},res);
       else if(url.pathname==='/api/auth/logout'){auth.logout(req,res);result={status:200,data:{loggedOut:true}}}

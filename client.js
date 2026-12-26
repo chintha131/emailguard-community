@@ -72,7 +72,7 @@ Content-Type: text/html; charset=utf-8
   window.clearScannerInputs=function(){localStorage.removeItem(restoreKey);['raw-email-input','expected-url-input','expected-landing-input','manual-pixel-input','test-recipient-input'].forEach(id=>{const e=$(id);if(e)e.value=''});state.currentScan=null;state.issues=[];resetEvidenceView();
     for(const id of ['stage08-landing-urls','stage05-tracking-url','param-raw-url','param-expected-url'])text(id,'');;$('mail-insights')?.remove();
     for(const key of ['spf','dkim','dmarc','links','pixel','landing'])text('ticker-'+key,key.toUpperCase()+' · NOT TESTED');
-    renderIssueCenter([]);renderInventory(null);notify('SCANNER INPUTS CLEARED')};
+    window.paintEvidence?.();renderIssueCenter([]);renderInventory(null);notify('SCANNER INPUTS CLEARED')};
 window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:'{}'})}finally{window.clearScannerInputs();state.activeTab='dashboard';state.activeAIMode='chat';sessionStorage.clear();location.assign('/login.html?loggedOut=1')}};
   window.openEvidenceUrl=u=>/^https?:\/\//i.test(u||'')&&window.open(u,'_blank','noopener,noreferrer');
   function renderInventory(d){
@@ -92,7 +92,12 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
     if(d) html('dash-evidence',`<div class="grid grid-cols-2 md:grid-cols-4 gap-2">${metric('SPF',a.spf||'NOT_TESTED')}${metric('DKIM',a.dkim||'NOT_TESTED')}${metric('DMARC',a.dmarc||'NOT_TESTED')}${metric('LANDING',dg.landingHttp?.finalStatus||dg.landingHttp?.status||'NOT_TESTED')}</div><div class="mt-2 text-slate-400">${esc(issues.length?issues[0].title:'No recorded issue from current evidence.')}</div>`);
     else html('dash-evidence','Run a scan to populate authentication, landing, tracking and issue evidence.');
   }
-  function formatForensicsTime(v){if(!v)return 'N/A';try{return new Date(v).toLocaleString(undefined,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}catch{return String(v)}}
+  function formatForensicsTime(v){
+    if(!v||!Number.isFinite(+new Date(v)))return '—';
+    const ist=window.zone==='Asia/Kolkata';
+    return new Date(+new Date(v)+(ist?19800000:0)).toISOString().slice(0,19).replace('T',' ')+(ist?' IST':' UTC')
+  }
+  window.dateLabel=formatForensicsTime;
   function forensicsSeverityClass(v){const x=String(v||'INFO').toUpperCase();return x==='CRITICAL'?'issue-critical':x==='WARNING'?'issue-warning':'issue-info'}
   function renderForensicsDashboard(d){
     window.chartUpdate?.(d);const m=d?.metrics||{};
@@ -143,9 +148,10 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
     }
     state.currentScan=d;state.issues=arr(d.issues);updateDashboard(d);const a=d.authentication||{},t=d.tracking||{},dg=d.diagnostics||{},s=d.summary||{},h=d.health||{};
     html('ticker-spf',`SPF: <b>${esc(a.spf||'NOT_TESTED')}</b>`);html('ticker-dkim',`DKIM: <b>${esc(a.dkim||'NOT_TESTED')}</b>`);html('ticker-dmarc',`DMARC: <b>${esc(a.dmarc||'NOT_TESTED')}</b>`);
-    html('ticker-links',`LINKS: <b>${esc(s.linksFound??0)} CLICKABLE</b> // URL REFERENCES: <b>${esc(s.urlReferencesFound??0)}</b> // CLICK TRACKING: <b>${esc(s.trackingUrlsFound??0)}</b>`);
-    html('ticker-pixel',`OPEN PIXEL: <b>${esc(s.pixelsFound??0)} PIXEL_PRESENT</b> // POSSIBLE: <b>${esc(s.possiblePixelsFound??0)}</b> // UNSUB: <b>${esc(s.unsubscribeFound??0)}</b>`);
-    html('ticker-landing',`LANDING PAGE: <b>${esc(dg.landingHttp?.finalStatus??'NOT TESTED')}</b>`);html('ticker-score',`EVIDENCE STATUS: <b>${esc(h.status||'NOT_TESTED')}</b>`);
+    html('ticker-links',`Links <b>${esc(s.linksFound??0)} clickable</b> · URLs <b>${esc(s.urlReferencesFound??0)}</b> · Tracked <b>${esc(s.trackingUrlsFound??0)}</b>`);
+    html('ticker-pixel',`Open pixel <b>${esc(s.pixelsFound??0)} detected</b> · Possible <b>${esc(s.possiblePixelsFound??0)}</b> · Unsubscribe <b>${esc(s.unsubscribeFound??0)}</b>`);
+    html('ticker-landing',`Landing page <b>${esc(dg.landingHttp?.finalStatus??'Not tested')}</b>`);html('ticker-score',`EVIDENCE STATUS: <b>${esc(h.status||'NOT_TESTED')}</b>`);
+    window.paintEvidence?.();
     html('stage01-body',`<div class="grid grid-cols-2 lg:grid-cols-4 gap-2"><div><span class="text-slate-500">RECIPIENT</span><div class="data-value break-all">${esc(d.message?.to||'—')}</div></div><div><span class="text-slate-500">MAILBOX PLACEMENT</span><div class="neutral-status">UNVERIFIED</div><small>Mailbox placement data is not connected to this scan.</small></div><div><span class="text-slate-500">EVENT DB</span><div class="neutral-status">UNVERIFIED</div><small>Event database is not connected.</small></div><div><span class="text-slate-500">SOURCE</span><div class="text-emerald-400">PARSED</div></div></div>`);
     html('stage02-body',`<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${metric('FROM',d.message?.from||'—')}${metric('TO',d.message?.to||'—')}${metric('SUBJECT',d.message?.subject||'—')}${metric('MESSAGE-ID',d.message?.messageId||'—')}</div><div class="mt-2">${pre({mime:d.mime,content:d.content})}</div>`);
     html('stage03-body',pre(a));
@@ -336,7 +342,7 @@ window.runDomainHyperView=async()=>{const d=String($('domain-hyper-input')?.valu
     $('bulk-emails-input').disabled=active;
     $('batch-start').disabled=active;
     $('batch-pause').disabled=!active;
-    text('batch-pause',bulk.mode==='Paused'?'RESUME':'PAUSE');
+    text('batch-pause',bulk.mode==='Paused'?'Resume':'Pause');
     $('batch-stop').disabled=!active;
     $('batch-retry').disabled=active||!rows.some(retryable);
     const stats={total:rows.length,syntax:count(x=>x.syntax==='PASS'),mx:count(x=>x.mx==='PASS'),

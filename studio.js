@@ -1,5 +1,6 @@
 'use strict';
 window.studio=function({$,state,api,getApi,bulk,drawBatch,refreshForensicsDashboard,notify,esc,download,scope,user,restoreKey,resetEvidenceView}){
+const dateLabel=value=>window.dateLabel(value);
 const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s)),body=document.body,header=q('header'),nav=$('top-nav-tabs');
 const icon=k=>icons[k]||icons.activity;
 function make(tag,cls='',html=''){const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e}
@@ -10,7 +11,7 @@ function btn(label,fn,ic=''){
 const bar=(...els)=>{const e=make('div','row');e.append(...els);return e};
 const pref=(k,v)=>v===undefined?localStorage.getItem(scope+'.'+k):localStorage.setItem(scope+'.'+k,v);
 const theme=v=>{body.classList.toggle('light',v==='light');pref('theme',v)};
-theme(pref('theme')||'dark');
+theme(pref('theme')||'light');
 const titles={dashboard:'Dashboard',scanner:'Email scanner',bulk:'Bulk verification',issues:'Issues center',ai:'AI Labs',history:'Scan history'};
 const history=make('section','panel-border hidden');history.id='view-history';q('main').append(history);
 const orig=switchTab;
@@ -26,7 +27,7 @@ const toggle=()=>{if(mobile())body.classList.toggle('open');else pref('mini',bod
 body.classList.toggle('mini',pref('mini')==='1');
 nav.append(btn('EmailGuard',toggle,'shield-check'));
 const old=(i,label,ic)=>{const b=buttons[i];b.innerHTML=icon(ic)+'<span>'+label+'</span>';b.title=label;return b};
-const group=(name,...items)=>{const d=make('details','','<summary>'+name+'</summary>');d.open=true;d.append(...items);nav.append(d)};
+const group=(name,...items)=>{const d=make('details','','<summary>'+name+'</summary>');d.open=pref('group'+name)!=='0';d.ontoggle=()=>pref('group'+name,d.open?'1':'0');d.append(...items);nav.append(d)};
 const jump=(sel,run)=>{switchTab('dashboard');const e=q(sel);if(e){for(let n=e;n;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;e.scrollIntoView({block:'center'})}run?.()};
 function lookup(name,fn){const target=prompt(name+' · Public target',$('v30-target').value);if(target?.trim()){$('v30-target').value=target.trim();result(fn)}}
 const result=f=>jump('#v30-output',f);
@@ -42,6 +43,7 @@ group('Reports',btn('Export center',()=>switchTab('history'),'chart-bar'),btn('A
 const profile=make('dialog','panel-border','<h2>User profile</h2><p>'+esc(user.email)+' · '+esc(user.role)+'</p><p>Signed in on this browser</p>');body.append(profile);
 profile.append(bar(btn('Settings',()=>{profile.close();openSettings()}),btn('Sign out',logoutDemo),btn('Close',()=>profile.close())));
 group('Administration',btn('Providers',()=>result(v30Providers),'globe'),old(7,'Self test','flask-conical'),old(9,'Settings','settings'),btn('User profile',()=>profile.showModal(),'user'),old(10,'Logout','log-out'));
+const closeNav=btn('×',()=>body.classList.remove('open'));closeNav.className='close-nav';closeNav.setAttribute('aria-label','Close navigation');nav.append(closeNav);
 nav.addEventListener('click',e=>{if(e.target.closest('details button'))body.classList.remove('open')});
 const shade=make('div','shade');shade.onclick=()=>body.classList.remove('open');body.append(shade);
 const search=make('input');search.placeholder='Search tools or reports…';search.setAttribute('list','routes');
@@ -51,12 +53,17 @@ search.onkeydown=e=>{if(e.key==='Enter')find()};search.oninput=()=>{if(links.som
 const sq=(s,f,k)=>{const b=btn(s,f,k);b.className='square';b.setAttribute('aria-label',s);return b};
 header.replaceChildren(sq('Toggle navigation',toggle,'menu'),crumb,search,dl,q('[data-backend-health]'),$('clock'),sq('Issue notifications',()=>switchTab('issues'),'bell'),sq('Change theme',()=>theme(body.classList.contains('light')?'dark':'light'),'sun'),sq('Profile',()=>profile.showModal(),'user'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')body.classList.remove('open');if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();search.focus()}});
+const evidence=q('.telemetry-bar'),wrap=make('details','evidence-wrap empty-scan','<summary>No scan selected</summary>');
+evidence.before(wrap);wrap.append(evidence);wrap.open=innerWidth>650;
+window.paintEvidence=()=>{const active=!!state.currentScan;wrap.classList.toggle('empty-scan',!active);
+wrap.firstChild.textContent=active?'Selected scan · Authentication and tracking':'No scan selected';
+for(const e of evidence.children){e.dataset.status=/\bPASS\b/i.test(e.textContent)?'pass':/\bFAIL\b/i.test(e.textContent)?'fail':'other'}};
 const shell=q('.forensics-shell'),metrics=$('forensics-metrics'),head=q('.forensics-head');
 head.children[0].innerHTML='<small>WORKSPACE / OVERVIEW</small><h1>Campaign overview</h1>';
 const range=make('div','row','<select id="days" aria-label="History range"><option value="0">All retained scans</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>');
 range.append(btn('Refresh',refreshForensicsDashboard,'activity'),btn('Scan email',()=>switchTab('scanner'),'scan-line'),btn('Bulk verify',()=>switchTab('bulk'),'users'));head.after(range);
 $('days').onchange=refreshForensicsDashboard;
-const charts=make('div','charts','<article><h2>Campaign activity</h2><small>Scans by date · UTC</small><div id="bars"></div></article><article><h2>Issue severity</h2><div id="severity"></div></article>');
+const charts=make('div','charts','<article><h2>Campaign activity</h2><small>Select a date to view scans</small><div id="bars"></div></article><article><h2>Issue severity</h2><div id="severity"></div></article>');
 metrics.after(charts);charts.after(q('.forensics-lower-grid'));
 all('.forensic-metric').forEach((e,i)=>{e.insertAdjacentHTML('afterbegin',icon(['chart-bar','globe','mail','triangle-alert','shield-check','clock'][i]));e.tabIndex=0;e.role='button';e.onclick=()=>i===4?result(v30Providers):switchTab(i===3?'issues':'history');e.onkeydown=x=>{if(['Enter',' '].includes(x.key))e.click()}});
 const fold=make('details','panel-border','<summary>V31 Operations / Evidence console</summary>');shell.append(fold);fold.append($('v31-operations-console'));
@@ -66,9 +73,9 @@ window.chartUpdate=async d=>{
  const rev=++revision;
  try{
  const data=await getApi('/api/history');if(rev!==revision)return;
- meta.textContent='Updated '+new Date().toLocaleString();scans=data.items.reverse().filter(x=>!+$('days').value||Date.parse(x.generatedAt)>=Date.now()-$('days').value*86400000);
- const counts={},levels={};for(const x of scans){const day=x.generatedAt.slice(0,10);counts[day]=(counts[day]||0)+1;for(const a of x.issues){const k=a.severity||'Info';levels[k]=(levels[k]||0)+1}}
- const list=(obj,empty)=>Object.entries(obj).slice(0,7).map(([k,n])=>`<div class="meter"><span>${esc(k)}</span><progress max="${Math.max(...Object.values(obj))}" value="${n}"></progress><b>${n}</b></div>`).join('')||'<p class="empty">'+empty+'</p>';
+ meta.textContent='Updated '+dateLabel(new Date());scans=data.items.reverse().filter(x=>!+$('days').value||Date.parse(x.generatedAt)>=Date.now()-$('days').value*86400000);
+ const counts={},levels={};for(const x of scans){const day=dateLabel(x.generatedAt).slice(0,10);counts[day]=(counts[day]||0)+1;for(const a of x.issues){const k=a.severity||'Info';levels[k]=(levels[k]||0)+1}}
+ const list=(obj,empty)=>Object.entries(obj).slice(0,7).map(([k,n])=>`<button class="meter" data-key="${esc(k.toUpperCase())}" title="View matching records"><span>${esc(k)}</span><progress max="${Math.max(...Object.values(obj))}" value="${n}"></progress><b>${n}</b></button>`).join('')||'<p class="empty">'+empty+'</p>';
  $('bars').innerHTML=list(counts,'Run a scan to see activity here.');$('severity').innerHTML=list(levels,'No findings in this range.');renderHistory();renderFindings()
  }catch(e){notify('History unavailable · '+e.message,false)}
 };
@@ -92,7 +99,7 @@ function grid(root,id,cols,key,describe){
  const master=box.querySelector('input');master.checked=filtered.length>0&&filtered.every(x=>selected.has(key(x)));master.onchange=()=>{for(const x of filtered)master.checked?selected.add(key(x)):selected.delete(key(x));draw()};
  for(const x of filtered.slice(page*10,page*10+10)){
  const tr=make('tr','','<td><input type="checkbox" aria-label="Select row"></td>'+describe(x).map(v=>'<td>'+esc(String(v??'—'))+'</td>').join(''));
- if(x.status==='INVALID_SYNTAX')tr.classList.add('invalid');const cb=tr.querySelector('input');cb.checked=selected.has(key(x));cb.onchange=()=>{cb.checked?selected.add(key(x)):selected.delete(key(x));draw()};
+ if(x.status==='INVALID_SYNTAX')tr.classList.add('invalid');Array.from(tr.cells).slice(1).forEach((c,i)=>c.dataset.label=cols[i]);const cb=tr.querySelector('input');cb.checked=selected.has(key(x));cb.onchange=()=>{cb.checked?selected.add(key(x)):selected.delete(key(x));draw()};
  if(id==='hist')tr.append(btn('Load',()=>loadHistoricalScan(x.fingerprint,x.scanId)));
  else tr.append(btn('Details',()=>{const d=make('dialog','panel-border');const pre=make('pre');pre.textContent=JSON.stringify(x,null,2);d.append(btn('Close',()=>d.close()),pre);body.append(d);d.onclose=()=>d.remove();d.showModal()}));
  box.querySelector('tbody').append(tr)
@@ -107,16 +114,23 @@ function grid(root,id,cols,key,describe){
  return {draw,picked,selected}
 }
 history.innerHTML='<h1>Scan history</h1><p>Latest 50 reports · Dashboard date filter applies. Select rows to narrow exports.</p>';
-const hist=grid(history,'hist',['UTC','Subject','Domains','Issues'],x=>x.scanId,x=>[x.generatedAt,x.subject,x.domains.join(', '),x.issues.length]);
+const hist=grid(history,'hist',['Scan time','Subject','Domains','Issues'],x=>x.scanId,x=>[dateLabel(x.generatedAt),x.subject,x.domains.join(', '),x.issues.length]);
 function renderHistory(){hist.draw(scans)}
 history.append(bar(btn('Download full reports',async()=>{const data=[];for(const x of hist.picked())data.push(await api('/api/scan-history/get',{scanId:x.scanId}));save('reports',data)}),btn('Compare selected',async()=>{
  const list=hist.picked();if(hist.selected.size<2||list.length>20)return notify('Select 2–20 reports first.',false);
  const reports=await Promise.all(list.map(x=>api('/api/scan-history/get',{scanId:x.scanId})));
  const comparison=await api('/api/campaign-compare',{scans:reports});result(()=>v30Out(comparison))
-}),btn('Print / PDF',()=>{const pre=make('pre');pre.id='eg-print';pre.textContent='EmailGuard · Scan history\n\n'+hist.picked().map(x=>[x.generatedAt,x.subject,x.domains.join(', '),...x.issues.map(i=>i.severity+' · '+i.title)].join('\n')).join('\n\n');body.append(pre);try{print()}finally{pre.remove()}}),btn('Delete selected',async()=>{
+}),btn('Print / PDF',()=>{const pre=make('pre');pre.id='eg-print';pre.textContent='EmailGuard · Scan history\n\n'+hist.picked().map(x=>[dateLabel(x.generatedAt),x.subject,x.domains.join(', '),...x.issues.map(i=>i.severity+' · '+i.title)].join('\n')).join('\n\n');body.append(pre);try{print()}finally{pre.remove()}}),btn('Delete selected',async()=>{
  const ids=[...hist.selected];if(!ids.length||!confirm('Permanently delete '+ids.length+' selected reports?'))return;
  await api('/api/scan-history/remove',{ids});hist.selected.clear();if(ids.includes(state.currentScan?.scanId)){localStorage.removeItem(restoreKey);location.reload()}else refreshForensicsDashboard()
 })));
+for(const id of ['bars','severity'])$(id).onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const date=id==='bars';switchTab(date?'history':'issues');
+ const query=$(date?'histQuery':'findQuery');query.value=b.dataset.key;
+ if(!date)query.closest('.row').querySelector('[aria-label="Filter records"]').value='';
+ query.dispatchEvent(new Event('input',{bubbles:true}));
+};
 const meta=make('small');range.append(meta);
 const findings=make('section','panel-border','<h2>Campaign findings</h2>');$('view-issues').prepend(findings);
 const issues=grid(findings,'find',['Severity','Subject','Domains','Finding','Recommendation'],x=>x.key,x=>[x.severity,x.subject,x.domains,x.title,x.recommendation||x.fix||'Open details']);
@@ -184,7 +198,7 @@ lookupBox.append(bar(...['SPF','DMARC','DKIM','RDAP'].map(k=>btn(k,async()=>{
 }))),lookupOutput);$('domain-hyper-content').before(lookupBox);actions(lookupOutput,'domain-records');
 const settings=$('settings-modal'),extra=make('section','panel-border','<h2>Workspace preferences</h2><div class="row"><label>Clock <select id="zone"><option>UTC</option><option>Asia/Kolkata</option></select></label><label>Theme <select id="theme"><option>dark</option><option>light</option></select></label><label>Text size <select id="size"><option>14</option><option>15</option><option>16</option></select></label><label>Batch size <input id="chunks" type="number" min="1" max="8" value="8"></label></div><p>Session · '+esc(user.role)+' / '+esc(user.email)+'</p><p>AI uses local rules. Report retention is limited to the latest 50 scans. Export private reports from Scan history.</p>');
 settings.firstElementChild.firstElementChild.after(extra);
-const apply=()=>{$('live-diagnostics-input').checked=!!state.settings.live;window.zone=$('zone').value=pref('zone')==='Asia/Kolkata'?'Asia/Kolkata':'UTC';theme(pref('theme')||'dark');$('theme').value=pref('theme');$('size').value=pref('size')||'14';body.style.fontSize=(+$('size').value+({large:2,compact:-1}[state.settings.scale]||0))+'px';$('chunks').value=pref('chunks')||8;window.chunkSize=+$('chunks').value||8};apply();
+const apply=()=>{$('live-diagnostics-input').checked=!!state.settings.live;window.zone=$('zone').value=pref('zone')==='Asia/Kolkata'?'Asia/Kolkata':'UTC';theme(pref('theme')||'light');$('theme').value=pref('theme');$('size').value=pref('size')||'14';body.style.fontSize=(+$('size').value+({large:2,compact:-1}[state.settings.scale]||0))+'px';$('chunks').value=pref('chunks')||8;window.chunkSize=+$('chunks').value||8};apply();
 let dirty=false;settings.oninput=()=>dirty=true;
 const cards=all('#settings-modal .settings-grid');cards[0].before(make('h2','','Scanner & display'));cards[1].before(make('h2','','Diagnostics & privacy'));
 extra.append(btn('View provider status',async()=>{const data=await api('/api/provider-status',{});$('providerData').textContent=JSON.stringify(data,null,2)}),make('pre','','<span id="providerData">Provider status has not been requested.</span>'));

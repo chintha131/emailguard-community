@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+const emailCode=require('../lib/email-code');
+(async()=>{
+ const email='user@example.test',address={email};
+ let time=0,code,lastUser;
+ const app=emailCode({env:{EMAILGUARD_OTP_EMAILS:email+',admin@example.test',EMAILGUARD_ADMIN_EMAIL:'admin@example.test'},now:()=>time,send:async(to,c)=>{assert.equal(to,email);code=c},session:(r,u)=>lastUser=u});
+ assert.equal((await emailCode({env:{}}).request(address)).status,503);
+ for(const email of ['unknown@example.test','admin@example.test'])await app.request({email});
+ assert.equal(code,undefined);
+ const response=await app.request(address);
+ assert.equal(response.status,200);
+ assert(!JSON.stringify(response).includes(code));
+ assert.equal((await app.request(address)).status,429);
+ assert.equal(app.verify({...address,code}).status,200);
+ assert.equal(lastUser.role,'user');
+ assert.equal(app.verify({...address,code}).status,401);
+ time+=61000;await app.request(address);
+ for(let i=0;i<5;i++)assert.equal(app.verify({...address,code:'000000'}).status,401);
+ assert.equal(app.verify({...address,code}).status,401);
+ time+=61000;await app.request(address);time+=600001;
+ assert.equal(app.verify({...address,code}).status,401);
+ console.log('OTP access, delivery boundary, cooldown, session, replay, attempts and expiry passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
