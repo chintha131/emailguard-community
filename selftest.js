@@ -15,18 +15,18 @@ function add(name,ok,detail=''){results.push({name,status:ok?'PASS':'FAIL',detai
 function sha(p){return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');}
 function request(method,pathName,body){return new Promise((resolve,reject)=>{const req=http.request({hostname:'127.0.0.1',port:PORT,path:pathName,method,headers:{'Content-Type':'application/json','Accept':'application/json',...(sessionCookie?{Cookie:sessionCookie}:{})}},res=>{let b='';res.on('data',c=>b+=c);res.on('end',()=>{let j=null;try{j=JSON.parse(b)}catch{} resolve({status:res.statusCode,headers:res.headers,body:b,json:j})})});req.on('error',reject);if(body)req.write(JSON.stringify(body));req.end()})}
 async function main(){
-  const required=['package.json','server.js','client.js','index.html','login.html','AUTH_SETUP.md','.env.example','setup-auth.ps1','RUN_FIRST.txt','TOOLS_AND_COMMANDS.md','VERIFY_PROJECT.ps1','selftest.js','start.bat','stop.bat','VERSION','lib','public'];
+  const required=['package.json','server.js','client.js','index.html','login.html','AUTH_SETUP.md','.env.example','setup-auth.ps1','RUN_FIRST.txt','TOOLS_AND_COMMANDS.md','VERIFY_PROJECT.ps1','selftest.js','start.bat','stop.bat','VERSION','lib'];
   for(const x of required)add('root '+x,fs.existsSync(path.join(ROOT,x)));
   const stopScript=fs.readFileSync(path.join(ROOT,'stop.bat'),'utf8');add('stop script only targets matching EmailGuard version',/api\/health/.test(stopScript)&&/31\.2030\.6/.test(stopScript)&&!/taskkill/i.test(stopScript));
   add('VERSION file',fs.readFileSync(path.join(ROOT,'VERSION'),'utf8').trim()===VERSION,fs.readFileSync(path.join(ROOT,'VERSION'),'utf8').trim());
-  add('root/public index sync',sha(path.join(ROOT,'index.html'))===sha(path.join(ROOT,'public','index.html')));
-  add('root/public client sync',sha(path.join(ROOT,'client.js'))===sha(path.join(ROOT,'public','client.js')));
+  add('canonical index asset',fs.existsSync(path.join(ROOT,'index.html')));
+  add('canonical client asset',fs.existsSync(path.join(ROOT,'client.js')));
   const clientSource=fs.readFileSync(path.join(ROOT,'client.js'),'utf8');add('dashboard UTC clock initializer',/function updateUtcClock\(\)/.test(clientSource)&&/setInterval\(updateUtcClock,1000\)/.test(clientSource));
-  add('root/public css sync',sha(path.join(ROOT,'ui-fallback.css'))===sha(path.join(ROOT,'public','ui-fallback.css')));
-  add('root/public login sync',sha(path.join(ROOT,'login.html'))===sha(path.join(ROOT,'public','login.html')));
+  add('canonical css asset',fs.existsSync(path.join(ROOT,'ui-fallback.css')));
+  add('canonical login asset',fs.existsSync(path.join(ROOT,'login.html')));
   const libFiles=fs.readdirSync(path.join(ROOT,'lib')).filter(x=>x.endsWith('.js'));
   for(const f of libFiles){const p=spawn(process.execPath,['--check',path.join(ROOT,'lib',f)],{stdio:'ignore'});const code=await new Promise(r=>p.on('close',r));add('syntax lib/'+f,code===0,code===0?'':'node --check failed');}
-  const server=spawn(process.execPath,[path.join(ROOT,'server.js')],{env:{...process.env,PORT:String(PORT),EMAILGUARD_AUTH_STORE:AUTH_STORE,EMAILGUARD_ADMIN_EMAIL:'admin@example.test',EMAILGUARD_ADMIN_PASSWORD:'SelfTest_Admin_Only_482!',EMAILGUARD_OTP_MODE:'console'},stdio:['ignore','pipe','pipe']});
+  const server=spawn(process.execPath,[path.join(ROOT,'server.js')],{env:{...process.env,EMAILGUARD_DATABASE_URL:'',EMAILGUARD_HOSTED:'0',PORT:String(PORT),EMAILGUARD_AUTH_STORE:AUTH_STORE,EMAILGUARD_ADMIN_EMAIL:'admin@example.test',EMAILGUARD_ADMIN_PASSWORD:'SelfTest_Admin_Only_482!',EMAILGUARD_OTP_MODE:'console'},stdio:['ignore','pipe','pipe']});
   let boot='';server.stdout.on('data',d=>boot+=d);server.stderr.on('data',d=>boot+=d);
   let healthy=false;for(let i=0;i<30;i++){try{const r=await request('GET','/api/health');if(r.status===200){healthy=true;add('GET /api/health',r.json?.ok===true&&r.json?.version===VERSION,JSON.stringify(r.json));break}}catch{} await new Promise(r=>setTimeout(r,100));}
   if(!healthy){add('server boot',false,boot.slice(-1000));server.kill();return finish();}
@@ -51,7 +51,7 @@ async function main(){
   const wrongAdmin=await request('POST','/api/auth/admin-login',{email:'someone-else@example.test',password:'SelfTest_Admin_Only_482!'});add('administrator password is restricted to allowlisted email',wrongAdmin.status===401);
   const adminRoute=await request('GET','/api/admin/whoami');add('admin-only route accepts configured administrator',adminRoute.status===200&&adminRoute.json?.role==='admin',JSON.stringify(adminRoute.json));
   const dash=await request('GET','/dashboard.html');add('GET /dashboard.html for authenticated user',dash.status===200&&/EMAIL CAMPAIGN FORENSICS DASHBOARD/i.test(dash.body)&&/V31\.2030\.6/.test(dash.body),`HTTP ${dash.status}; dashboard=${/EMAIL CAMPAIGN FORENSICS DASHBOARD/i.test(dash.body)}; version=${/V31\.2030\.6/.test(dash.body)}`);
-  add('root/public dashboard sync',sha(path.join(ROOT,'dashboard.html'))===sha(path.join(ROOT,'public','dashboard.html')));
+  add('canonical dashboard asset',fs.existsSync(path.join(ROOT,'dashboard.html')));
   add('legacy numeric score removed',!/>\s*SCORE\s*</i.test(dash.body)&&!/\/\s*100/.test(dash.body));
   add('score mode control removed',!/SCORE MODE|set-score|aria-label="Score mode"/i.test(dash.body));
   add('evidence-only result wording',/Evidence only/i.test(dash.body));

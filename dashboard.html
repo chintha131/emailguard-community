@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="./ui-fallback.css?v=nocturne1" />
+  <link rel="stylesheet" href="./ui-fallback.css?v=nocturne2" />
 
   <style>
       body, body * { -webkit-user-select: text; user-select: text; }
@@ -373,7 +373,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
   </div>
 </section>
 
-        <div class="forensics-tools-grid">
+        <details class="panel-border p-2"><summary>Tool availability · <span id="history-storage">Checking storage</span></summary><pre id="tool-state" style="max-height:200px;overflow:auto">Checking tools…</pre></details>
+        <button class="evidence-action" onclick="dailyStats()">Download daily scan totals · UTC (CSV)</button><div class="forensics-tools-grid">
           <article class="forensic-tool"><i class="fa-solid fa-file-waveform"></i><div><b>SCAN HISTORY</b><p>View completed campaign scan records.</p></div><button type="button" onclick="v30History()">OPEN SCAN HISTORY</button></article>
           <article class="forensic-tool"><i class="fa-solid fa-diagram-project"></i><div><b>EVIDENCE GRAPH</b><p>Explore relationships between email, domains, URLs and assets.</p></div><button type="button" onclick="v30Graph()">OPEN EVIDENCE GRAPH</button></article>
           <article class="forensic-tool"><i class="fa-solid fa-clipboard-list"></i><div><b>AUDIT LOG</b><p>Inspect recorded diagnostic actions and scan events.</p></div><button type="button" onclick="v30AuditLog()">OPEN AUDIT LOG</button></article>
@@ -681,16 +682,18 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
           <span class="amber-header px-2 py-0.5 text-xs font-bold">BULK RECIPIENT VERIFIER</span>
           <span class="text-slate-400 text-[10px]">PIPELINE: <strong class="text-emerald-400">SYNTAX → DNS MX → DISPOSABLE → ROLE → ENTROPY → PROVIDER</strong></span><span class="text-amber-400 text-[9px] ml-2">MAILBOX EXISTENCE IS NOT VERIFIED</span>
         </div>
-        <div class="flex space-x-1.5 text-[10px]">
-          <button type="button" onclick="startBulkVerification()" class="amber-header px-3 py-1 font-bold"><i class="fa-solid fa-play mr-1"></i>START BATCH</button>
-          <button type="button" onclick="pauseBulkVerification()" class="bg-[#141b22] text-slate-300 border border-slate-700 px-3 py-1 font-bold hover:text-amber-400"><i class="fa-solid fa-pause mr-1"></i>PAUSE</button>
-          <button type="button" onclick="exportBulkResults()" class="bg-[#141b22] text-amber-400 border border-amber-500/40 px-3 py-1 font-bold hover:bg-amber-500 hover:text-black"><i class="fa-solid fa-download mr-1"></i>EXPORT CSV</button>
+        <div class="flex flex-wrap gap-1 text-[10px]">
+          <button type="button" id="batch-start" onclick="startBulkVerification()" class="amber-header px-3 py-1 font-bold"><i class="fa-solid fa-play mr-1"></i>START BATCH</button>
+          <button type="button" id="batch-pause" onclick="pauseBulkVerification()" class="bg-[#141b22] text-slate-300 border border-slate-700 px-3 py-1 font-bold hover:text-amber-400"><i class="fa-solid fa-pause mr-1"></i>PAUSE</button>
+          <button class="evidence-action" id="batch-stop" onclick="stopBulkVerification()">STOP</button>
+          <button class="evidence-action" id="batch-retry" onclick="retryBulkVerification()">RETRY FAILED</button>
+          <button class="evidence-action" onclick="excelBulk()">EXCEL XML</button><button type="button" onclick="exportBulkResults()" class="bg-[#141b22] text-amber-400 border border-amber-500/40 px-3 py-1 font-bold hover:bg-amber-500 hover:text-black"><i class="fa-solid fa-download mr-1"></i>EXPORT CSV</button>
         </div>
       </div>
 
       <div class="grid grid-cols-12 gap-2 flex-1">
         <div class="col-span-12 lg:col-span-4 bg-[#080c10] panel-border p-3 flex flex-col space-y-2 rounded-sm">
-          <span class="font-bold text-amber-400 text-xs">PASTE RECIPIENT LIST (ONE PER LINE)</span>
+          <span class="font-bold text-amber-400 text-xs">PASTE UP TO 500 · PAUSE AFTER CURRENT 8 · RETRY DNS / REQUEST ERRORS</span>
           <textarea id="bulk-emails-input" class="w-full bg-[#0d1218] border border-slate-700 p-2 text-[10px] text-amber-300 font-mono flex-1 min-h-[180px] focus:border-amber-500 focus:outline-none resize-none" placeholder="Paste recipient emails here — one per line"></textarea>
           
           <div class="space-y-1 text-[10px]">
@@ -763,10 +766,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
           </button>
           
           <button type="button" id="aimode-banner" onclick="switchAIMode('banner')" class="bg-[#141b22] text-slate-300 border border-slate-700 px-2 py-0.5 font-bold hover:text-amber-400">
-            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>BANNER GENERATOR
+            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>TEXT BANNER
           </button>
           <button type="button" id="aimode-repair" onclick="switchAIMode('repair')" class="bg-[#141b22] text-slate-300 border border-slate-700 px-2 py-0.5 font-bold hover:text-amber-400">
-            <i class="fa-solid fa-wrench mr-1"></i>EML SANITIZER
+            <i class="fa-solid fa-wrench mr-1"></i>REDACTED SUMMARY
           </button>
         </div>
       </div>
@@ -818,11 +821,28 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
             <span id="ai-status-indicator" class="text-[9px] text-slate-500 font-mono">READY</span>
           </div>
           <div id="ai-response-box" class="flex-1 bg-[#050709] border border-slate-800 p-3 text-[11px] text-slate-200 font-mono overflow-y-auto leading-relaxed space-y-2 rounded">
-            <p class="text-amber-400 font-bold">&gt; EMAILGUARD GEMINI AI ADVISOR INITIALIZED.</p>
-            <p class="text-slate-400">Execute a 12-Stage Scanner check or ask any query above.</p>
+            <p class="text-amber-400 font-bold">&gt; LOCAL RULE-BASED ADVISOR READY.</p>
+            <p class="text-slate-400">Run a scan to summarize recorded findings. No external model is connected.</p>
           </div>
         </div>
       </div>
+      <section id="aipanel-copy" class="hidden panel-border p-3">
+        <h3>Copy review · local checks</h3>
+        <textarea class="w-full p-2" rows="6" id="copy-draft" placeholder="Paste a subject or campaign copy"></textarea>
+        <button class="evidence-action" onclick="reviewCopy()">Review copy</button>
+        <pre id="copy-result" aria-live="polite"></pre>
+      </section>
+      <section id="aipanel-banner" class="hidden panel-border p-3">
+        <h3>Text banner · local PNG</h3>
+        <input class="p-2" id="banner-title" maxlength="72" placeholder="Campaign headline">
+        <button class="evidence-action" onclick="makeBanner()">Download PNG</button>
+        <canvas hidden width="1200" height="320" style="max-width:100%" id="banner-preview"></canvas>
+      </section>
+      <section id="aipanel-repair" class="hidden panel-border p-3">
+        <h3>Share a summary without addresses, URLs or message content</h3>
+        <p>Only counts and standard authentication labels from the selected scan are included.</p>
+        <button class="evidence-action" onclick="shareSummary()">Export summary JSON</button>
+      </section>
     </div>
   </main>
 
@@ -923,7 +943,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
           <label class="setting-card flex items-start gap-2"><input id="set-live" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">LIVE NETWORK TESTS</b><br><span class="text-slate-500 text-[9px]">DNS, HTTP, TLS and redirects.</span></span></label>
           <label class="setting-card flex items-start gap-2"><input id="set-images" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">VERIFY IMAGE ASSETS</b><br><span class="text-slate-500 text-[9px]">Probe image URLs and render visual previews.</span></span></label>
           <label class="setting-card flex items-start gap-2"><input id="set-headers" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">SHOW HTTP EVIDENCE</b><br><span class="text-slate-500 text-[9px]">Expose server, content type, redirects and timing.</span></span></label>
-          <label class="setting-card flex items-start gap-2"><input id="set-autosave" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">SAVE LAST SCAN LOCALLY</b><br><span class="text-slate-500 text-[9px]">Stores scan JSON in this browser only.</span></span></label>
+          <label class="setting-card flex items-start gap-2"><input id="set-autosave" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">RESTORE SELECTED REPORT</b><br><span class="text-slate-500 text-[9px]">Saves only the report ID. Requires history on this server.</span></span></label>
           <label class="setting-card flex items-start gap-2"><input id="set-domain-cli" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">DOMAIN CMD / NETWORK CHECKS</b><br><span class="text-slate-500 text-[9px]">DNS, reverse DNS, HTTP, TLS, route and safe TCP connectivity checks.</span></span></label>
           <label class="setting-card flex items-start gap-2"><input id="set-ports" type="checkbox" class="accent-amber-500 mt-1"><span><b class="text-white">TCP PORT CHECKS</b><br><span class="text-slate-500 text-[9px]">Checks 80, 443, 22 and 8080 for the analyzed public domain.</span></span></label>
         </div>
@@ -982,7 +1002,7 @@ async function v31RecordWarmup(){
 }
 async function v31LoadWarmup(){const r=await fetch('/api/warmup/monitor',{headers:{'Accept':'application/json'}});const d=await r.json();document.getElementById('v31-warmup-result').textContent=JSON.stringify(d.ok?d.data:d,null,2)}
 </script>
-<script src="./client.js?v=nocturne1" defer></script>
+<script src="./client.js?v=nocturne2" defer></script>
 </body>
 </html>
 

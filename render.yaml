@@ -3,7 +3,7 @@ services:
     name: emailguard-community
     runtime: node
     plan: free
-    buildCommand: npm run check
+    buildCommand: npm ci --ignore-scripts && npm run check
     startCommand: node server.js
     healthCheckPath: /api/health
     envVars:

@@ -6,6 +6,8 @@
     profile:'balanced',timeoutMs:8000,maxRedirects:8,maxImages:40,maxTrackingUrls:100,live:false,verifyImages:true,
     showHeaders:true,autosave:true,domainCli:true,ports:true,scale:'normal'
   }};
+  const defaults={...state.settings};
+  let settingsKey,restoreKey;
   const $=id=>document.getElementById(id);
   function updateUtcClock(){const clock=$('clock');if(clock)clock.textContent=new Date().toISOString().slice(11,19)+' UTC'}
   updateUtcClock();setInterval(updateUtcClock,1000);
@@ -19,8 +21,8 @@
     n.textContent=msg;n.style.color=ok?'#67e8f9':'#fbbf24';clearTimeout(n._t);n._t=setTimeout(()=>n.remove(),3500);
   }
   async function unwrapApi(d){if(d && d.ok===true && Object.prototype.hasOwnProperty.call(d,'data')) return d.data; return d;}
-  async function api(path,payload){
-    const r=await fetch(path,{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload??{})});
+  async function api(path,payload,signal){
+    const r=await fetch(path,{signal,method:'POST',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload??{})});
     const ct=r.headers.get('content-type')||'';if(!ct.includes('application/json'))throw new Error(`API returned non-JSON (HTTP ${r.status})`);
     const d=await r.json();if(!r.ok || d?.ok===false)throw new Error(d?.error?.message||d?.error||d?.errors?.[0]?.message||`HTTP ${r.status}`);return unwrapApi(d);
   }
@@ -29,12 +31,12 @@
     try{const r=await fetch('/api/health',{cache:'no-store',headers:{'Accept':'application/json'}});const ct=r.headers.get('content-type')||'';if(!ct.includes('application/json'))throw new Error(`Health endpoint returned non-JSON (HTTP ${r.status})`);const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error?.message||d.error||`HTTP ${r.status}`);state.online=true;document.querySelectorAll('[data-backend-health]').forEach(el=>{el.textContent=`BACKEND: ONLINE // V${d.version||VERSION}`;el.classList.remove('text-slate-500');el.classList.add('text-emerald-400')});text('dash-backend','ONLINE');text('dash-backend-detail',`V${d.version||VERSION} / Node ${d.node||'—'}`);return d}
     catch(e){state.online=false;document.querySelectorAll('[data-backend-health]').forEach(el=>{el.textContent='BACKEND: OFFLINE — '+e.message;el.classList.remove('text-emerald-400');el.classList.add('text-slate-500')});text('dash-backend','OFFLINE');text('dash-backend-detail',e.message||'Start node server');return null}
   }
-  function loadSettings(){try{const s=JSON.parse(localStorage.getItem('emailguard.settings')||'null');if(s){delete s.scoreMode;state.settings={...state.settings,...s}}}catch{};const m={profile:'set-profile',timeoutMs:'set-timeout',maxRedirects:'set-redirects',maxImages:'set-max-images',scale:'set-scale',live:'set-live',verifyImages:'set-images',showHeaders:'set-headers',autosave:'set-autosave',domainCli:'set-domain-cli',ports:'set-ports'};for(const[k,id]of Object.entries(m)){const e=$(id);if(e)e.type==='checkbox'?e.checked=!!state.settings[k]:e.value=String(state.settings[k])}}
+  function loadSettings(){try{const s=JSON.parse(localStorage.getItem(settingsKey)||'null');if(s){delete s.scoreMode;state.settings={...state.settings,...s}}}catch{};const m={profile:'set-profile',timeoutMs:'set-timeout',maxRedirects:'set-redirects',maxImages:'set-max-images',scale:'set-scale',live:'set-live',verifyImages:'set-images',showHeaders:'set-headers',autosave:'set-autosave',domainCli:'set-domain-cli',ports:'set-ports'};for(const[k,id]of Object.entries(m)){const e=$(id);if(e)e.type==='checkbox'?e.checked=!!state.settings[k]:e.value=String(state.settings[k])}}
   function readSettings(){const m={profile:'set-profile',timeoutMs:'set-timeout',maxRedirects:'set-redirects',maxImages:'set-max-images',scale:'set-scale',live:'set-live',verifyImages:'set-images',showHeaders:'set-headers',autosave:'set-autosave',domainCli:'set-domain-cli',ports:'set-ports'};for(const[k,id]of Object.entries(m)){const e=$(id);if(e)state.settings[k]=e.type==='checkbox'?e.checked:e.value}delete state.settings.scoreMode;state.settings.timeoutMs=Number(state.settings.timeoutMs)||8000;state.settings.maxRedirects=Number(state.settings.maxRedirects)||8;state.settings.maxImages=Number(state.settings.maxImages)||40;state.settings.maxTrackingUrls=100;return state.settings}
   window.getSettings=()=>({...state.settings});
   window.applySettings=()=>{loadSettings()};
-  window.saveSettings=()=>{readSettings();localStorage.setItem('emailguard.settings',JSON.stringify(state.settings));window.closeSettings();notify('SETTINGS SAVED')};
-  window.resetSettings=()=>{localStorage.removeItem('emailguard.settings');loadSettings();notify('DEFAULT SETTINGS RESTORED')};
+  window.saveSettings=()=>{readSettings();if(!state.settings.autosave)localStorage.removeItem(restoreKey);localStorage.setItem(settingsKey,JSON.stringify(state.settings));window.closeSettings();notify('SETTINGS SAVED')};
+  window.resetSettings=()=>{localStorage.removeItem(settingsKey);localStorage.removeItem(restoreKey);state.settings={...defaults};loadSettings();notify('DEFAULT SETTINGS RESTORED')};
   window.openSettings=()=>{$('settings-modal')?.classList.remove('hidden');loadSettings()};
   window.closeSettings=()=>{$('settings-modal')?.classList.add('hidden')};
   window.closeModal=()=>{$('diagnostic-modal')?.classList.add('hidden')};
@@ -52,7 +54,7 @@
     html('stage05-body','<div class="text-slate-500">Link evidence will appear after a scan.</div>'); html('stage06-body','<div class="text-slate-500">Parameter comparison requires detected and/or expected URLs.</div>'); html('stage07-body','<div class="text-slate-500">Tracking evidence will appear after a scan.</div>'); html('stage08-body','<div class="text-slate-500">Unsubscribe evidence will appear after a scan.</div>'); html('stage09-body','<div class="text-slate-500">Correlation will appear after a scan.</div>'); html('stage10-body','<div class="text-slate-500">Timeline requires observed scan events; no delivery time is inferred.</div>'); html('stage11-body','<div class="text-slate-500">No root-cause findings until a scan produces evidence.</div>');
   }
   window.switchTab=function(tab){const allowed=['dashboard','scanner','bulk','issues','ai'];if(!allowed.includes(tab))tab='dashboard';state.activeTab=tab;for(const t of allowed){const b=$(`nav-${t}`),v=$(`view-${t}`),a=t===tab;if(b){b.setAttribute('aria-selected',a?'true':'false');b.classList.toggle('active',a)}if(v){v.setAttribute('aria-hidden',a?'false':'true');v.classList.toggle('hidden',!a);v.style.setProperty('display',a?'flex':'none','important')}}if(tab==='bulk')seedBulk();if(tab==='issues')renderIssueCenter(state.issues);if(tab==='ai')seedAI();if(tab==='dashboard'){updateDashboard(state.currentScan);$('view-dashboard').scrollTop=0;}return tab};
-  window.switchAIMode=function(mode){state.activeAIMode=['chat','copy','banner','repair'].includes(mode)?mode:'chat';for(const m of ['chat','copy','banner','repair']){const b=$(`aimode-${m}`),p=$(`aipanel-${m}`);if(b)b.setAttribute('aria-selected',m===state.activeAIMode?'true':'false');if(p)p.classList.toggle('hidden',m!==state.activeAIMode)}};
+  window.switchAIMode=function(mode){state.activeAIMode=['chat','copy','banner','repair'].includes(mode)?mode:'chat';for(const m of ['chat','copy','banner','repair']){const b=$(`aimode-${m}`),p=$(`aipanel-${m}`);if(b)b.setAttribute('aria-selected',m===state.activeAIMode?'true':'false');if(p){p.classList.toggle('hidden',m!==state.activeAIMode);if(m===state.activeAIMode)p.style.removeProperty('display');else p.style.setProperty('display','none','important')}}};
   window.loadSampleEML=function(){const raw=`From: "Brand Campaign Team" <sender@brand.example>
 To: john.d@enterprise.example
 Subject: Exclusive Summer Product Release
@@ -67,7 +69,7 @@ Content-Type: text/html; charset=utf-8
 
 <html><body><h1>Exclusive Summer Release</h1><a href="https://track.example.test/r/a92x?campaign_id=01a01e23&recipient_id=7092">Claim Offer Here</a><a href="https://promo.example.com/product">Product page</a><a href="https://brand.example/unsubscribe">Unsubscribe</a><img src="https://track.example.test/open/px99.gif" width="1" height="1" alt="" /></body></html>`;
     $('raw-email-input').value=raw;$('expected-url-input').value='https://brand.example/summer-sale?sub1=DEPLOY_VAR&campaign_id=01a01e23&recipient_id=7092';$('expected-landing-input').value='https://brand.example/summer-sale?sub1=DEPLOY_VAR&campaign_id=01a01e23&recipient_id=7092';notify('SAMPLE CAMPAIGN EML LOADED')};
-  window.clearScannerInputs=function(){['raw-email-input','expected-url-input','expected-landing-input','manual-pixel-input','test-recipient-input'].forEach(id=>{const e=$(id);if(e)e.value=''});state.currentScan=null;state.issues=[];resetEvidenceView();
+  window.clearScannerInputs=function(){localStorage.removeItem(restoreKey);['raw-email-input','expected-url-input','expected-landing-input','manual-pixel-input','test-recipient-input'].forEach(id=>{const e=$(id);if(e)e.value=''});state.currentScan=null;state.issues=[];resetEvidenceView();
     for(const id of ['stage08-landing-urls','stage05-tracking-url','param-raw-url','param-expected-url'])text(id,'');;$('mail-insights')?.remove();
     for(const key of ['spf','dkim','dmarc','links','pixel','landing'])text('ticker-'+key,key.toUpperCase()+' · NOT TESTED');
     renderIssueCenter([]);renderInventory(null);notify('SCANNER INPUTS CLEARED')};
@@ -109,7 +111,7 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
   window.showForensicsHelp=()=>{html('v30-output','EMAIL CAMPAIGN FORENSICS DASHBOARD\n\n• Counters are sourced from completed server-side scans.\n• Recent campaigns are stored in server memory and reset when the Node process restarts.\n• Issues are aggregated from actual scan issue objects.\n• Mailbox existence, inbox placement, opens and clicks are never inferred from MIME, pixels, MX or URL presence.\n• Provider count remains zero until a real provider integration exposes provider evidence.\n• RDAP/WHOIS and DNSBL show their actual provider/configuration state.');notify('FORENSICS HELP LOADED')};
   window.clearForensicsOutput=()=>{text('v30-output','No tool result loaded.')};
   window.dashboardAnalyzeTarget=async()=>{const target=String($('v30-target')?.value||'').trim();if(!target)return notify('ENTER DOMAIN OR IP FIRST',false);text('v30-output',`ANALYZING ${target}…`);try{const d=await api('/api/domain/summary',{domain:target,timeoutMs:state.settings.timeoutMs});text('v30-output',safeJson(d));notify('DOMAIN ANALYSIS COMPLETE')}catch(e){text('v30-output','ERROR\n'+e.message);notify('DOMAIN ANALYSIS FAILED',false)}};
-  window.loadHistoricalScan=async (fp,scanId)=>{if(!fp)return notify('SCAN FINGERPRINT NOT AVAILABLE',false);try{const d=await api('/api/scan-history/get',{fingerprint:fp,scanId});renderScan(d);window.switchTab("scanner");notify('HISTORICAL SCAN LOADED')}catch(e){notify('HISTORICAL SCAN LOAD FAILED: '+e.message,false)}};
+  window.loadHistoricalScan=async (fp,scanId)=>{if(!fp)return notify('SCAN FINGERPRINT NOT AVAILABLE',false);try{const d=await api('/api/scan-history/get',{fingerprint:fp,scanId});renderScan(d);if(state.settings.autosave)localStorage.setItem(restoreKey,d.scanId);window.switchTab("scanner");notify('HISTORICAL SCAN LOADED')}catch(e){notify('HISTORICAL SCAN LOAD FAILED: '+e.message,false)}};
   function renderScan(d){
     document.getElementById('mail-insights')?.remove()
     const evidence=d.authentication?.insights
@@ -307,9 +309,9 @@ function renderIssueCenter(issues){state.issues=arr(issues);const root=$('issue-
     document.body.append(report);
     try{window.print()}finally{report.remove()}};
   window.exportDiagnosticCSV=()=>{if(!state.currentScan)return notify('RUN A SCAN FIRST',false);const rows=[['severity','code','title','evidence'],...state.issues.map(x=>[x.severity,x.code,x.title,safeJson(x.evidence)])];download('emailguard-issues-v20.csv',rows.map(r=>r.map(csv).join('\n')).join('\n'),'text/csv')};
-  function csv(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+  function csv(v){if(/^\s*[=+@-]/.test(String(v??'')))v="'"+v;return '"'+String(v??'').replace(/"/g,'""')+'"'}
   function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);notify('EXPORTED '+name)}
-  window.runCampaignScan=async()=>{const raw=String($('raw-email-input')?.value||'').trim();if(!raw)return notify('PASTE OR UPLOAD RAW EMAIL SOURCE FIRST',false);if(!await health())return notify('BACKEND OFFLINE — START NODE SERVER AT 127.0.0.1:8787',false);readSettings();notify('V30.2030 12-STAGE SCAN STARTED...');try{const d=await api('/api/campaign/scan',{rawEmail:raw,expectedTrackingUrl:$('expected-url-input')?.value.trim()||'',expectedLandingUrl:$('expected-landing-input')?.value.trim()||'',manualPixelUrl:$('manual-pixel-input')?.value.trim()||'',testRecipient:$('test-recipient-input')?.value.trim()||'',live:$('live-diagnostics-input')?.checked!==false,settings:state.settings});renderScan(d);if(state.settings.autosave)localStorage.setItem('emailguard.lastScan',JSON.stringify(d));refreshForensicsDashboard();notify('SCAN COMPLETE — EVIDENCE RENDERED')}catch(e){notify('SCAN FAILED: '+e.message,false)}};
+  window.runCampaignScan=async()=>{const raw=String($('raw-email-input')?.value||'').trim();if(!raw)return notify('PASTE OR UPLOAD RAW EMAIL SOURCE FIRST',false);if(!await health())return notify('BACKEND OFFLINE — START NODE SERVER AT 127.0.0.1:8787',false);readSettings();notify('V30.2030 12-STAGE SCAN STARTED...');try{const d=await api('/api/campaign/scan',{rawEmail:raw,expectedTrackingUrl:$('expected-url-input')?.value.trim()||'',expectedLandingUrl:$('expected-landing-input')?.value.trim()||'',manualPixelUrl:$('manual-pixel-input')?.value.trim()||'',testRecipient:$('test-recipient-input')?.value.trim()||'',live:$('live-diagnostics-input')?.checked!==false,settings:state.settings});renderScan(d);if(state.settings.autosave)localStorage.setItem(restoreKey,d.scanId);refreshForensicsDashboard();notify('SCAN COMPLETE — EVIDENCE RENDERED')}catch(e){notify('SCAN FAILED: '+e.message,false)}};
   window.runDnsSuite=async()=>{const target=String($('system-tool-target')?.value||$('domain-hyper-input')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);text('system-tool-status','RUNNING FULL DNS SUITE');try{const d=await api('/api/domain/dns/all',{domain:target});text('system-tool-status','FULL DNS // COMPLETE');text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','FULL DNS // FAILED');text('system-tool-result','ERROR\n'+e.message)}};
   window.runInfrastructureFromTool=async()=>{const target=String($('system-tool-target')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);try{const d=await api('/api/infrastructure-audit',{domains:[target],timeoutMs:state.settings.timeoutMs});text('system-tool-status','INFRASTRUCTURE // COMPLETE');text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','INFRASTRUCTURE // FAILED');text('system-tool-result','ERROR\n'+e.message)}};
   function domainState(ok,na=false){return na?['NOT RETURNED','domain-state-na']:ok?['PASS','domain-state-pass']:['NOT RETURNED','domain-state-na']}
@@ -321,7 +323,126 @@ function domainRecordRows(dns){const order=['A','AAAA','CNAME','MX','NS','TXT','
 function domainMailRows(mail){const spf=domainRecords(mail?.spf),dmarc=domainRecords(mail?.dmarc),mx=domainRecords(mail?.mx);const row=(name,vals,empty)=>`<tr><td class="text-amber-400 font-bold">${name}</td><td><span class="domain-pill ${vals.length?'domain-state-pass':'domain-state-warn'}">${vals.length?'FOUND':'NOT FOUND'}</span></td><td>${vals.length?vals.map(esc).join('<br>'):`<span class="domain-muted">${esc(empty)}</span>`}</td></tr>`;return row('SPF',spf,'No SPF TXT record returned.')+row('DMARC',dmarc,'No DMARC record returned.')+row('MX',mx,'No MX record returned.')}
 function domainStatusBadge(ok,label){return `<span class="domain-pill ${ok?'domain-state-pass':'domain-state-warn'}">${label}</span>`}
 function domainSummaryHTML(r){const dns=r?.dns||{},http=r?.http||{},tls=r?.tls||{},mail=r?.mail||{},h=r?.health||{};const evidenceStatus=String(h.status||'NOT_TESTED');const healthLabel=evidenceStatus;const healthCls=evidenceStatus==='OBSERVED'?'domain-state-pass':'domain-state-na';const httpStatus=http.finalStatus??http.statusCode??http.status??null;const httpOk=http.status==='PASS'||(Number(httpStatus)>=200&&Number(httpStatus)<400);const tlsOk=tls.status==='PASS';const aCount=domainRecords(dns.A).length,aaaaCount=domainRecords(dns.AAAA).length,mxCount=domainRecords(dns.MX).length;const hops=Array.isArray(http.hops)?http.hops:[];const headers=http.headers||{};const cert=tls.certificate||{};const subject=domainValue(tls.subject??cert.subject),issuer=domainValue(tls.issuer??cert.issuer),protocol=tls.protocol||tls.tlsVersion||'NOT RETURNED',validFrom=tls.validFrom||cert.validFrom||'NOT RETURNED',validTo=tls.validTo||cert.validTo||'NOT RETURNED',days=tls.daysToExpiry??cert.daysToExpiry,latency=tls.latencyMs??tls.handshakeLatencyMs,finalUrl=http.finalUrl||'NOT RETURNED',server=headers.server||'NOT RETURNED',contentType=headers['content-type']||'NOT RETURNED',spf=domainRecords(mail.spf),dmarc=domainRecords(mail.dmarc);return `<div class="domain-summary-grid"><div class="domain-kpi"><div class="domain-kpi-label">TARGET DOMAIN</div><div class="domain-kpi-value text-cyan-300">${esc(r?.domain||'NOT RETURNED')}</div></div><div class="domain-kpi"><div class="domain-kpi-label">EVIDENCE STATUS</div><div class="domain-kpi-value ${healthCls}">${esc(healthLabel)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">DNS / IP</div><div class="domain-kpi-value ${aCount+aaaaCount?'domain-state-pass':'domain-state-warn'}">${aCount+aaaaCount} IP RECORDS</div></div><div class="domain-kpi"><div class="domain-kpi-label">MAIL ROUTING</div><div class="domain-kpi-value ${mxCount?'domain-state-pass':'domain-state-warn'}">${mxCount} MX RECORD${mxCount===1?'':'S'}</div></div><div class="domain-kpi"><div class="domain-kpi-label">HTTPS</div><div class="domain-kpi-value ${httpOk?'domain-state-pass':'domain-state-warn'}">${httpOk?'PASS':'CHECK'} · ${esc(httpStatus??'NOT TESTED')}</div></div><div class="domain-kpi"><div class="domain-kpi-label">TLS</div><div class="domain-kpi-value ${tlsOk?'domain-state-pass':'domain-state-warn'}">${tlsOk?'PASS':'NOT VERIFIED'} · ${esc(protocol)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">RESPONSE TIME</div><div class="domain-kpi-value">${esc(http.totalLatencyMs??'—')} ms</div></div><div class="domain-kpi"><div class="domain-kpi-label">REDIRECT HOPS</div><div class="domain-kpi-value">${hops.length?Math.max(0,hops.length-1):0}</div></div></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-2"><section class="domain-section"><div class="domain-section-head"><span>DNS RECORDS</span>${domainStatusBadge(!!(aCount+aaaaCount+mxCount),'LIVE DNS DATA')}</div><div class="overflow-x-auto"><table class="domain-record-table"><thead><tr><th>TYPE</th><th>STATUS</th><th>VALUE / TARGET</th></tr></thead><tbody>${domainRecordRows(dns)}</tbody></table></div><div class="domain-note">NOT RETURNED means the resolver did not return a value for that record type. It is not automatically a failure.</div></section><section class="domain-section"><div class="domain-section-head"><span>MAIL AUTHENTICATION / ROUTING</span><span class="text-slate-500">DNS EVIDENCE</span></div><div class="overflow-x-auto"><table class="domain-record-table"><thead><tr><th>CHECK</th><th>STATUS</th><th>OBSERVED VALUE</th></tr></thead><tbody>${domainMailRows(mail)}</tbody></table></div><div class="domain-note">SPF/DMARC are based on DNS records returned by this application. They are not a guarantee of message deliverability.</div></section></div><section class="domain-section"><div class="domain-section-head"><span>TLS CERTIFICATE / HTTPS</span>${domainStatusBadge(tlsOk,tlsOk?'VERIFIED':'NOT VERIFIED')}</div><div class="grid grid-cols-2 lg:grid-cols-4 gap-2 p-2"><div class="domain-kpi"><div class="domain-kpi-label">PROTOCOL</div><div class="domain-kpi-value">${esc(protocol)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">SUBJECT</div><div class="domain-kpi-value text-[10px]">${esc(subject)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">ISSUER</div><div class="domain-kpi-value text-[10px]">${esc(issuer)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">HANDSHAKE</div><div class="domain-kpi-value">${esc(latency??'—')} ms</div></div><div class="domain-kpi"><div class="domain-kpi-label">VALID FROM</div><div class="domain-kpi-value text-[10px]">${esc(validFrom)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">VALID UNTIL</div><div class="domain-kpi-value text-[10px]">${esc(validTo)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">DAYS TO EXPIRY</div><div class="domain-kpi-value">${esc(days??'—')}</div></div><div class="domain-kpi"><div class="domain-kpi-label">AUTHORIZED</div><div class="domain-kpi-value">${tls.authorized===true?'YES':tls.authorized===false?'NO':'NOT RETURNED'}</div></div></div></section><section class="domain-section"><div class="domain-section-head"><span>HTTP / REDIRECT TRACE</span>${domainStatusBadge(httpOk,httpOk?'RESPONDED':'CHECK RESULT')}</div><div>${hops.length?hops.map((x,i)=>`<div class="domain-trace-row"><div class="domain-trace-hop">HOP #${i}</div><div>${esc(x.status??x.statusCode??'—')} ${esc(x.statusText||'')}</div><div>${esc(x.latencyMs??'—')} ms</div><div class="domain-trace-url">${esc(x.url||x.location||x.finalUrl||'NOT RETURNED')}</div></div>`).join(''):`<div class="domain-empty">NO REDIRECT HOPS RETURNED.</div>`}</div><div class="grid grid-cols-1 md:grid-cols-3 gap-2 p-2"><div class="domain-kpi"><div class="domain-kpi-label">FINAL URL</div><div class="domain-kpi-value text-[10px]">${esc(finalUrl)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">SERVER</div><div class="domain-kpi-value text-[10px]">${esc(server)}</div></div><div class="domain-kpi"><div class="domain-kpi-label">CONTENT TYPE</div><div class="domain-kpi-value text-[10px]">${esc(contentType)}</div></div></div></section><section class="domain-section"><div class="domain-section-head"><span>QUICK MAIL STATUS</span><span class="text-slate-500">OBSERVED DNS</span></div><div class="grid grid-cols-2 md:grid-cols-4 gap-2 p-2"><div class="domain-kpi"><div class="domain-kpi-label">SPF</div><div class="domain-kpi-value ${spf.length?'domain-state-pass':'domain-state-warn'}">${spf.length?'FOUND':'NOT FOUND'}</div></div><div class="domain-kpi"><div class="domain-kpi-label">DMARC</div><div class="domain-kpi-value ${dmarc.length?'domain-state-pass':'domain-state-warn'}">${dmarc.length?'FOUND':'NOT FOUND'}</div></div><div class="domain-kpi"><div class="domain-kpi-label">MX</div><div class="domain-kpi-value ${mxCount?'domain-state-pass':'domain-state-warn'}">${mxCount?'FOUND':'NOT FOUND'}</div></div><div class="domain-kpi"><div class="domain-kpi-label">DNS TYPES RETURNED</div><div class="domain-kpi-value">${Object.values(dns).filter(v=>domainRecords(v).length).length}</div></div></div></section><details class="domain-section"><summary class="domain-section-head cursor-pointer">RAW EVIDENCE JSON <span class="text-slate-500">CLICK TO EXPAND</span></summary><pre class="domain-raw">${esc(JSON.stringify(r,null,2))}</pre></details>`}
-window.runDomainHyperView=async()=>{const d=String($('domain-hyper-input')?.value||'').trim();if(!d)return notify('ENTER A DOMAIN',false);readSettings();text('domain-hyper-status','RUNNING LIVE DOMAIN SUMMARY...');html('domain-hyper-content','<div class="terminal-panel p-6 text-center text-amber-400">QUERYING DNS · TLS · HTTPS · MAIL ROUTING...</div>');try{const r=await api('/api/domain/summary',{domain:d,timeoutMs:state.settings.timeoutMs});text('domain-hyper-status',`COMPLETE // EVIDENCE ${r.health?.status||'NOT TESTED'}`);html('domain-hyper-content',domainSummaryHTML(r));notify('DOMAIN SUMMARY COMPLETE')}catch(e){text('domain-hyper-status','FAILED');html('domain-hyper-content',`<div class="terminal-panel p-4 text-rose-300"><b>DOMAIN CHECK FAILED</b><div class="mt-1">${esc(e.message)}</div></div>`)}};window.runDomainCmdCheck=async()=>{const d=String($('domain-hyper-input')?.value||'').trim();if(!d)return notify('ENTER A DOMAIN',false);readSettings();text('domain-hyper-status','RUNNING DOMAIN CMD CHECK...');html('domain-hyper-content','<div class="terminal-panel p-6 text-center text-cyan-300">RUNNING SAFE DNS · HTTP · TLS CHECKS...</div>');try{const r=await api('/api/domain-cli',{domain:d,timeoutMs:state.settings.timeoutMs});text('domain-hyper-status','CMD CHECK COMPLETE');html('domain-hyper-content',domainSummaryHTML(r));notify('DOMAIN CMD CHECK COMPLETE')}catch(e){text('domain-hyper-status','CMD CHECK FAILED');html('domain-hyper-content',`<div class="terminal-panel p-4 text-rose-300"><b>CMD CHECK FAILED</b><div class="mt-1">${esc(e.message)}</div></div>`)}};window.startBulkVerification=async()=>{const raw=String($('bulk-emails-input')?.value||'').trim();if(!raw)return notify('ENTER EMAIL LIST FIRST',false);try{const emails=raw.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);const r=await api('/api/bulk/verify',{emails});const tb=$('bulk-results-tbody');if(tb)tb.innerHTML=arr(r.results).map(x=>`<tr><td class="p-2 break-all">${esc(x.email)}</td><td class="p-2">${esc(x.syntax)}</td><td class="p-2">${esc(x.mx)}</td><td class="p-2">${esc(x.provider)}</td><td class="p-2">${esc(x.mailbox)}</td><td class="p-2 font-bold">${esc(x.status)}</td></tr>`).join('');const s=r.summary||{};text('bulk-stat-total',s.total??0);text('bulk-stat-syntax',s.syntaxValid??0);text('bulk-stat-mx',s.mxValid??0);text('bulk-stat-confirmed',s.mailboxConfirmed??0);text('bulk-stat-unknown',s.mailboxUnknown??0);text('bulk-stat-invalid',Number(s.invalidSyntax||0)+Number(s.invalidDomain||0));text('bulk-stat-risky',Number(s.role||0)+Number(s.disposable||0));text('bulk-stat-disposable',s.disposable??0);notify('BULK CHECK COMPLETE — mailbox existence remains UNKNOWN unless confirmed by an opt-in signal')}catch(e){notify('BULK VERIFICATION FAILED: '+e.message,false)}};window.pauseBulkVerification=()=>notify('PAUSE IS NOT NEEDED IN LOCAL BATCH MODE');
+window.runDomainHyperView=async()=>{const d=String($('domain-hyper-input')?.value||'').trim();if(!d)return notify('ENTER A DOMAIN',false);readSettings();text('domain-hyper-status','RUNNING LIVE DOMAIN SUMMARY...');html('domain-hyper-content','<div class="terminal-panel p-6 text-center text-amber-400">QUERYING DNS · TLS · HTTPS · MAIL ROUTING...</div>');try{const r=await api('/api/domain/summary',{domain:d,timeoutMs:state.settings.timeoutMs});text('domain-hyper-status',`COMPLETE // EVIDENCE ${r.health?.status||'NOT TESTED'}`);html('domain-hyper-content',domainSummaryHTML(r));notify('DOMAIN SUMMARY COMPLETE')}catch(e){text('domain-hyper-status','FAILED');html('domain-hyper-content',`<div class="terminal-panel p-4 text-rose-300"><b>DOMAIN CHECK FAILED</b><div class="mt-1">${esc(e.message)}</div></div>`)}};window.runDomainCmdCheck=async()=>{const d=String($('domain-hyper-input')?.value||'').trim();if(!d)return notify('ENTER A DOMAIN',false);readSettings();text('domain-hyper-status','RUNNING DOMAIN CMD CHECK...');html('domain-hyper-content','<div class="terminal-panel p-6 text-center text-cyan-300">RUNNING SAFE DNS · HTTP · TLS CHECKS...</div>');try{const r=await api('/api/domain-cli',{domain:d,timeoutMs:state.settings.timeoutMs});text('domain-hyper-status','CMD CHECK COMPLETE');html('domain-hyper-content',domainSummaryHTML(r));notify('DOMAIN CMD CHECK COMPLETE')}catch(e){text('domain-hyper-status','CMD CHECK FAILED');html('domain-hyper-content',`<div class="terminal-panel p-4 text-rose-300"><b>CMD CHECK FAILED</b><div class="mt-1">${esc(e.message)}</div></div>`)}};
+  const bulk={mode:'Idle',queue:[],rows:new Map(),generation:0};
+  const retryable=r=>['DNS_TIMEOUT','DNS_UNVERIFIED','REQUEST_ERROR'].includes(r.status);
+  function drawBatch(){
+    const rows=[...bulk.rows.values()];
+    const count=fn=>rows.filter(fn).length;
+    const total=bulk.total||0, done=total-bulk.queue.length;
+    text('bulk-progress-text',bulk.mode+' · '+done+' / '+total);
+    $('bulk-progress-bar').style.width=(total?100*done/total:0)+'%';
+    const active=['Running','Paused'].includes(bulk.mode);
+    $('bulk-emails-input').disabled=active;
+    $('batch-start').disabled=active;
+    $('batch-pause').disabled=!active;
+    text('batch-pause',bulk.mode==='Paused'?'RESUME':'PAUSE');
+    $('batch-stop').disabled=!active;
+    $('batch-retry').disabled=active||!rows.some(retryable);
+    const stats={total:rows.length,syntax:count(x=>x.syntax==='PASS'),mx:count(x=>x.mx==='PASS'),
+      invalid:count(x=>['INVALID_SYNTAX','NULL_MX','INVALID_MX'].includes(x.status)),
+      risky:count(x=>x.riskFlags?.length),disposable:count(x=>x.disposable),confirmed:0,unknown:rows.length};
+    for(const [key,n] of Object.entries(stats))text('bulk-stat-'+key,n);
+    html('bulk-results-tbody',rows.map(x=>'<tr>'+['email','syntax','mx','provider','mailbox','status'].map(k=>'<td class="p-2 break-all">'+esc(x[k]||'UNKNOWN')+'</td>').join('')+'</tr>').join(''));
+  }
+  async function processBatch(){
+    if(bulk.busy||bulk.mode!=='Running')return;
+    const gen=bulk.generation;
+    bulk.busy=true;
+    while(bulk.queue.length&&bulk.mode==='Running'){
+      const emails=bulk.queue.slice(0,8);
+      const controller=new AbortController();
+      bulk.controller=controller;
+      try{
+        const res=await api('/api/bulk/verify',{emails},controller.signal);
+        if(gen!==bulk.generation)return;
+        if(!Array.isArray(res.results)||res.results.length!==emails.length)throw new Error('Incomplete batch');
+        for(const row of res.results)bulk.rows.set(row.email,row);
+      }catch(e){
+        if(gen!==bulk.generation)return;
+        for(const email of emails)bulk.rows.set(email,{email,status:'REQUEST_ERROR'});
+        bulk.mode='Stopped';notify('Verification interrupted. Retry failed rows or restart.',false);
+      }
+      bulk.queue.splice(0,emails.length);drawBatch();
+      await new Promise(resolve=>setTimeout(resolve,60));
+      if(gen!==bulk.generation)return;
+    }
+    bulk.busy=false;
+    if(!bulk.queue.length&&bulk.mode!=='Stopped')bulk.mode='Complete';
+    drawBatch();
+  }
+  function beginBatch(list){
+    if(['Paused','Running'].includes(bulk.mode))return;
+    if(!list.length||list.length>500)return notify('Enter 1–500 unique addresses.',false);
+    Object.assign(bulk,{mode:'Running',total:list.length,queue:list,generation:bulk.generation+1,busy:false});
+    drawBatch();return processBatch();
+  }
+  window.startBulkVerification=()=>{
+    if(['Paused','Running'].includes(bulk.mode))return;
+    const emails=[...new Set($('bulk-emails-input').value.toLowerCase().split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean))];
+    if(emails.length&&emails.length<=500)bulk.rows.clear();
+    return beginBatch(emails);
+  };
+  window.pauseBulkVerification=()=>{
+    if(bulk.mode==='Running')bulk.mode='Paused';
+    else if(bulk.mode==='Paused')bulk.mode='Running';
+    drawBatch();return processBatch();
+  };
+  window.stopBulkVerification=()=>{
+    bulk.generation++;bulk.controller?.abort();bulk.mode='Stopped';bulk.busy=false;drawBatch();
+  };
+  window.retryBulkVerification=()=>beginBatch([...bulk.rows.values()].filter(retryable).map(x=>x.email));
+
+  window.reviewCopy=()=>{
+    const value=$('copy-draft').value.trim();
+    if(!value)return notify('Enter campaign text first',false);
+    const words=value.split(/\s+/).length;
+    const links=(value.match(/https?:\/\//gi)||[]).length;
+    const notes=[];
+    if(/\b[A-Z]{5,}\b/.test(value))notes.push('Check all-caps words for readability.');
+    if(/[!?]{2,}/.test(value))notes.push('Review repeated punctuation.');
+    if(/\b(urgent|act now|last chance)\b/i.test(value))notes.push('Confirm any urgency claim is accurate.');
+    text('copy-result',[words+' words · '+links+' URLs',...notes,'Writing checks only. Inbox placement is unknown.'].join('\n'));
+  };
+  window.makeBanner=()=>{
+    const title=$('banner-title').value.trim();
+    if(!title)return notify('Enter a headline',false);
+    const canvas=$('banner-preview'),ctx=canvas.getContext('2d');
+    canvas.hidden=false;ctx.fillStyle='#141414';ctx.fillRect(0,0,1200,320);
+    ctx.fillStyle='#e2e800';ctx.fillRect(60,52,100,8);
+    ctx.font='bold 64px sans-serif';ctx.fillText(title,60,190,1080);
+    canvas.toBlob(blob=>download('banner.png',blob,'image/png'));
+  };
+  window.shareSummary=()=>{
+    const d=state.currentScan;
+    if(!d)return notify('Load a report first',false);
+    const labels={};
+    for(const key of ['spf','dkim','dmarc']){
+      const v=String(d.authentication?.[key]).toUpperCase();
+      labels[key]=['PASS','FAIL','NEUTRAL','SOFTFAIL','NONE','TEMPERROR','PERMERROR'].includes(v)?v:'UNKNOWN';
+    }
+    download('summary.json',safeJson({labels,findings:arr(d.issues).length,links:Number(d.summary?.linksFound)||0}),'application/json');
+  };
+  window.dailyStats=async()=>{
+    try{
+      const {items}=await getApi('/api/history'),days=new Map();
+      for(const row of items){
+        const date=new Date(row.generatedAt).toISOString().slice(0,10);
+        const d=days.get(date)||[date,0,0,0];
+        d[1]++;d[2]+=Number(row.summary?.linksFound)||0;d[3]+=Number(row.summary?.pixelsFound)||0;
+        days.set(date,d);
+      }
+      if(!days.size)return notify('No saved reports yet',false);
+      download('daily-scan-totals.csv',['UTC day,Scans,Links,Pixels',...[...days.values()].map(r=>r.join(','))].join('\r\n'),'text/csv');
+    }catch(e){notify(e.message,false)}
+  };
+  window.excelBulk=()=>{
+    if(!bulk.rows.size)return notify('Run bulk verification first',false);
+    const keys=['email','syntax','mx','provider','mailbox','status'];
+    const rows=[keys,...[...bulk.rows.values()].map(r=>keys.map(k=>r[k]||'UNKNOWN'))];
+    const data=rows.map(row=>'<Row>'+row.map(v=>'<Cell><Data ss:Type="String">'+esc(String(v).replace(/[\x00-\x1f]/g,''))+'</Data></Cell>').join('')+'</Row>').join('');
+    download('bulk-results.xml','<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Results"><Table>'+data+'</Table></Worksheet></Workbook>','application/xml');
+  };
   window.exportBulkResults=()=>{const tb=$('bulk-results-tbody');if(!tb)return;const rows=[['email','syntax','mx','provider','mailbox','status'],...Array.from(tb.querySelectorAll('tr')).map(tr=>Array.from(tr.children).slice(0,6).map(td=>td.innerText))];download('emailguard-bulk-results-v20.csv',rows.map(r=>r.map(csv).join(',')).join('\n'),'text/csv')};
   window.seedBulk=()=>{};function seedBulk(){/* intentionally empty: no fake recipients */}
   function seedAI(){const e=$('ai-user-query');if(e&&!e.value)e.value='Explain the highest-priority evidence-backed findings in the current scan.'}
@@ -389,16 +510,42 @@ Content-Type: text/html
   window.v30CampaignCompare=async()=>{try{const raw=String($('v30-campaign-input')?.value||'').trim();if(!raw)return notify('PASTE A JSON ARRAY OF SCAN OBJECTS FIRST',false);const scans=JSON.parse(raw);if(!Array.isArray(scans)||scans.length<2)return notify('CAMPAIGN COMPARISON NEEDS AT LEAST TWO SCAN OBJECTS',false);v30Out(await api('/api/campaign-compare',{scans}))}catch(e){v30Out({state:'ERROR',error:e.message})}};
   window.runSystemTool=async type=>{const target=String($('system-tool-target')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);text('system-tool-status',`RUNNING ${type}`);try{const d=await api('/api/domain/tool',{type,target,timeoutMs:state.settings.timeoutMs});text('system-tool-status',`${type} // ${d.status||'COMPLETE'}`);text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status',`${type} // FAILED`);text('system-tool-result','ERROR\n'+e.message)}};
   window.runCampaignScanV30=window.runCampaignScan;
-  function setup(){ensureDrawer();
+  async function setup(){
+    const session=await getApi('/api/auth/me');
+    if(!session.user){location.replace('/login.html');return}
+    const scope='emailguard.'+session.user.role+'.'+session.user.id;
+    settingsKey=scope+'.settings';
+    restoreKey=scope+'.selected';
+    localStorage.removeItem('emailguard.lastScan');
+    ensureDrawer();drawBatch();
+    getApi('/api/tool-catalog').then(c=>{
+      const tools=arr(c.tools);
+      text('tool-state',tools.map(t=>t.name+' · '+t.status).join('\n'));
+      for(const opt of $('system-tool-type').options){
+        const t=tools.find(x=>x.name===opt.value);
+        if(t&&t.status!=='AVAILABLE'){
+          opt.value=t.name;opt.textContent=t.name+' · '+t.status;
+          opt.disabled=['NOT_CONNECTED','WINDOWS_ONLY'].includes(t.status);
+        }
+      }
+    }).catch(()=>text('tool-state','Unavailable'));
 
     getApi('/api/capabilities').then(c=>{
-      if(c.tools?.terminal===false){
+      text('history-storage',c.historyStorage==='PostgreSQL'?'PostgreSQL · latest 50 scans':'Temporary · export before restart');if(c.tools?.terminal===false){
         const tools=$('v31-operations-console').querySelectorAll('button[onclick*="runTerminalEvidence"]');
         tools.forEach(b=>{b.disabled=true;b.title='Requires the Windows desktop server';b.style.opacity='.55'});
         text('terminal-heading','TERMINAL · WINDOWS ONLY · UNAVAILABLE ON THIS SERVER');
       }
     }).catch(()=>notify('Tool availability unknown',false));
-    loadSettings();resetEvidenceView();window.switchTab('dashboard');window.switchAIMode('chat');document.querySelectorAll('button:not([type])').forEach(b=>b.type='button');health();refreshForensicsDashboard();setInterval(health,10000);setInterval(refreshForensicsDashboard,15000);renderInventory(null);notify(`EMAILGUARD V${VERSION} READY — API SELF-CHECK ENABLED`)}
+    loadSettings();resetEvidenceView();window.switchTab(location.hash==='#issues'?'issues':'dashboard');window.switchAIMode('chat');document.querySelectorAll('button:not([type])').forEach(b=>b.type='button');health();refreshForensicsDashboard();setInterval(health,10000);setInterval(refreshForensicsDashboard,15000);renderInventory(null);notify(`EMAILGUARD V${VERSION} READY — API SELF-CHECK ENABLED`);
+    const scanId=localStorage.getItem(restoreKey);
+    if(scanId&&state.settings.autosave){
+      try{
+        const saved=await api('/api/scan-history/get',{scanId});
+        if(!state.currentScan&&localStorage.getItem(restoreKey)===scanId)renderScan(saved);
+      }catch{localStorage.removeItem(restoreKey);notify('Previous report unavailable. Run a new scan.',false)}
+    }
+  }
   window.copySelectedText=async()=>{const s=window.getSelection?.()?.toString()||'';if(!s.trim())return notify('SELECT TEXT FIRST',false);try{await navigator.clipboard.writeText(s);notify('SELECTED TEXT COPIED')}catch{notify('CLIPBOARD PERMISSION DENIED',false)}};
   window.EGClient={state,health,renderScan};
 

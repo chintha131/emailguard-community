@@ -12,14 +12,15 @@ const { URL } = require('url');
 
 const PORT = Number(process.env.PORT || 8787);
 const ROOT = __dirname;
-const PUBLIC = path.join(__dirname, 'public');
+
 const VERSION = '31.2030.6';
 const {STATES}=require('./lib/evidence-state');
 const security=require('./lib/security');
 const {createAuth}=require('./lib/auth');
 try{for(const line of fs.readFileSync(path.join(ROOT,'.env'),'utf8').split(/\r?\n/)){const m=line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);if(m&&!Object.prototype.hasOwnProperty.call(process.env,m[1]))process.env[m[1]]=m[2].replace(/^(["'])(.*)\1$/,'$2')}}catch(e){if(e.code!=='ENOENT')console.error('Unable to read local .env configuration:',e.message)}
 const auth=createAuth({onOtp:({phone,code})=>console.log(`[DEV OTP] Phone ending ${phone.slice(-4)}: ${code}`)});
-const warmupPlans=[];
+const workspaces=require('./lib/workspaces');
+const {classify}=require('./lib/mail-route');
 
 const JSON_LIMIT = 4 * 1024 * 1024;
 const DEFAULTS = {
@@ -468,7 +469,7 @@ async function mapConcurrent(items, limit, worker) {
   return out;
 }
 
-async function scan(raw, input) {
+async function scan(raw, input,space) {
   const settings={...DEFAULTS,...(input.settings||{})};
   settings.timeoutMs=clamp(settings.timeoutMs,1000,20000,8000);
   settings.maxRedirects=clamp(settings.maxRedirects,0,15,8);
@@ -552,7 +553,7 @@ async function scan(raw, input) {
   };
   result.fingerprint=scanFingerprint(result); result.evidenceGraph=evidenceGraph(result); result.schema=validateScanSchema(result); result.profile=input.profile||'balanced'; if(input.selfTest===true) return result;
   result.scanId=require('node:crypto').randomUUID();
-  audit('SCAN_COMPLETED',{fingerprint:result.fingerprint,profile:result.profile}); scanHistory.push(result); if(scanHistory.length>50)scanHistory.shift();
+  await space.save(result); audit(space.auditLog,'SCAN_COMPLETED',{fingerprint:result.fingerprint,profile:result.profile});
   return result;
 }
 function apiEnvelope(ok, data, errors=[], warnings=[], startedAt=Date.now(), requestId){
@@ -674,13 +675,13 @@ async function mxEvidence(domain,timeoutMs=2500){
   try {
     const local=await withTimeout(dns.resolveMx(domain),timeoutMs,null);
     if(Array.isArray(local)) return {values:local,state:local.length?'PASS':'NO_RECORD'};
-  } catch {}
+  } catch(e){if(e.code==='ENODATA')return {values:[],state:'NO_RECORD'}}
   const u=`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`;
   return await new Promise(resolve=>{
     let settled=false; const done=v=>{if(!settled){settled=true;resolve(v)}};
     const req=https.get(u,{headers:{accept:'application/dns-json','user-agent':'EmailGuard/31.2030.6 diagnostics'}},res=>{
       const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>{
-        try{const j=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(Number(j.Status)!==0)return done({values:[],state:'DNS_ERROR',providerStatus:Number(j.Status)});const vals=(Array.isArray(j.Answer)?j.Answer:[]).filter(x=>Number(x.type)===15).map(x=>{const m=String(x.data||'').match(/^(\\d+)\\s+(.+)$/);return m?{priority:Number(m[1]),exchange:m[2].replace(/\\.$/,'')}:String(x.data||'')}).filter(Boolean);done({values:vals,state:vals.length?'PASS':'NO_RECORD'});}catch(e){done({values:[],state:'DNS_ERROR',error:e.message})}
+        try{const j=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(Number(j.Status)!==0)return done({values:[],state:'DNS_ERROR',providerStatus:Number(j.Status)});const vals=(Array.isArray(j.Answer)?j.Answer:[]).filter(x=>Number(x.type)===15).map(x=>{const m=String(x.data||'').match(/^(\d+)\s+(.+)$/);return m?{priority:Number(m[1]),exchange:m[2].replace(/\.$/,'')}:String(x.data||'')}).filter(Boolean);done({values:vals,state:vals.length?'PASS':'NO_RECORD'});}catch(e){done({values:[],state:'DNS_ERROR',error:e.message})}
       });
     });
     req.setTimeout(timeoutMs,()=>{req.destroy();done({values:[],state:'TIMEOUT'})}); req.on('error',e=>done({values:[],state:'DNS_ERROR',error:e.message}));
@@ -696,6 +697,7 @@ function providerFromMx(mx){
   return host||'UNKNOWN';
 }
 async function bulkVerify(emails) {
+  if(emails.length>500)throw new Error('Limit: 500 addresses per request');
   const input=unique((Array.isArray(emails)?emails:[]).slice(0,500).map(normalizeEmail).filter(Boolean));
   const results=await mapConcurrent(input,8,async email=>{
     const syntaxValid=emailSyntax(email);
@@ -705,12 +707,15 @@ async function bulkVerify(emails) {
     const disposable=DISPOSABLE_DOMAINS.has(domain);
     const role=/^(admin|support|info|sales|contact|billing|help|hello|noreply|no-reply)@/i.test(email);
     const provider=providerFromMx(mx[0]);
-    if(!mx.length && mxResult.state!=='NO_RECORD') return {email,syntax:'PASS',mx:'NOT_TESTED',provider:'UNKNOWN',disposable,role,mailbox:'UNKNOWN',status:mxResult.state==='TIMEOUT'?'DNS_TIMEOUT':'DNS_UNVERIFIED',confidence:.1,riskFlags:[...(disposable?['DISPOSABLE']:[]),...(role?['ROLE']:[])],evidence:{domain,dnsState:mxResult.state,error:mxResult.error||null}};
+    const status=classify(mxResult);
+    if(status!=='PASS')return {email,syntax:'PASS',mx:status==='NO_MX'?'NONE':status.startsWith('DNS_')?'NOT_TESTED':'FAIL',
+      provider:'UNKNOWN',disposable,role,mailbox:'UNKNOWN',status,riskFlags:[status],evidence:{domain,dnsState:mxResult.state,
+      reason:status==='NO_MX'?'No explicit MX. Address fallback was not tested.':status==='NULL_MX'?'Domain explicitly declines mail.':status}};
     if(disposable) return {email,syntax:'PASS',mx:'PASS',provider,disposable:true,role,mailbox:'UNKNOWN',status:'DISPOSABLE_DOMAIN',confidence:.9,riskFlags:['DISPOSABLE',...(role?['ROLE']:[])],evidence:{domain,mxRecords:mx.length}};
     if(role) return {email,syntax:'PASS',mx:'PASS',provider,disposable:false,role:true,mailbox:'UNKNOWN',status:'ROLE_ADDRESS',confidence:.8,riskFlags:['ROLE'],evidence:{domain,mxRecords:mx.length}};
     return {email,syntax:'PASS',mx:'PASS',provider,disposable:false,role:false,mailbox:'UNKNOWN',status:'DOMAIN_VALIDATED',confidence:.35,riskFlags:[],evidence:{domain,mxRecords:mx.length},mailboxVerification:'NOT_AVAILABLE_WITHOUT_OPT_IN_CONFIRMATION'};
   });
-  return {generatedAt:now(),results,summary:{total:results.length,syntaxValid:results.filter(x=>x.syntax==='PASS').length,mxValid:results.filter(x=>x.mx==='PASS').length,domainValidated:results.filter(x=>x.status==='DOMAIN_VALIDATED').length,invalidSyntax:results.filter(x=>x.status==='INVALID_SYNTAX').length,invalidDomain:results.filter(x=>x.status==='INVALID_DOMAIN').length,role:results.filter(x=>x.status==='ROLE_ADDRESS').length,disposable:results.filter(x=>x.status==='DISPOSABLE_DOMAIN').length,mailboxConfirmed:results.filter(x=>x.mailbox==='CONFIRMED').length,mailboxUnknown:results.filter(x=>x.mailbox==='UNKNOWN').length,dnsUnverified:results.filter(x=>x.status==='DNS_UNVERIFIED'||x.status==='DNS_TIMEOUT').length}};
+  return {generatedAt:now(),results,summary:{total:results.length,syntaxValid:results.filter(x=>x.syntax==='PASS').length,mxValid:results.filter(x=>x.mx==='PASS').length,domainValidated:results.filter(x=>x.status==='DOMAIN_VALIDATED').length,invalidSyntax:results.filter(x=>x.status==='INVALID_SYNTAX').length,invalidDomain:results.filter(x=>['INVALID_DOMAIN','NULL_MX','INVALID_MX'].includes(x.status)).length,role:results.filter(x=>x.status==='ROLE_ADDRESS').length,disposable:results.filter(x=>x.status==='DISPOSABLE_DOMAIN').length,mailboxConfirmed:results.filter(x=>x.mailbox==='CONFIRMED').length,mailboxUnknown:results.filter(x=>x.mailbox==='UNKNOWN').length,dnsUnverified:results.filter(x=>x.status==='DNS_UNVERIFIED'||x.status==='DNS_TIMEOUT').length}};
 }
 
 function aiAdvisor(query, scan) {
@@ -733,8 +738,8 @@ function aiAdvisor(query, scan) {
   return lines.join('\n');
 }
 
-const auditLog=[]; const scanHistory=[]; const scanProfiles={balanced:{timeoutMs:8000,maxRedirects:8,maxImages:40,maxTrackingUrls:30,verifyImages:true,live:true},local:{timeoutMs:3000,maxRedirects:4,maxImages:40,maxTrackingUrls:30,verifyImages:false,live:false},deep:{timeoutMs:15000,maxRedirects:12,maxImages:80,maxTrackingUrls:60,verifyImages:true,live:true}};
-function audit(action,meta={}){const e={id:`AUD-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,at:now(),action,meta};auditLog.push(e);if(auditLog.length>500)auditLog.shift();return e}
+const scanProfiles={balanced:{timeoutMs:8000,maxRedirects:8,maxImages:40,maxTrackingUrls:30,verifyImages:true,live:true},local:{timeoutMs:3000,maxRedirects:4,maxImages:40,maxTrackingUrls:30,verifyImages:false,live:false},deep:{timeoutMs:15000,maxRedirects:12,maxImages:80,maxTrackingUrls:60,verifyImages:true,live:true}};
+function audit(auditLog,action,meta={}){const e={id:`AUD-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,at:now(),action,meta};auditLog.push(e);if(auditLog.length>500)auditLog.shift();return e}
 function evidenceGraph(scan){const nodes=[],edges=[];const add=(id,type,label,state='OBSERVED',confidence='MEDIUM')=>{nodes.push({id,type,label,state,confidence});return id}; const msg=add('message','EMAIL',scan.message?.subject||'Email','OBSERVED','HIGH');
   for(const d of (scan.domains||[])){const id=add(`domain:${d.domain}`,'DOMAIN',d.domain,d.status||'OBSERVED',d.confidence||'MEDIUM');edges.push({from:msg,to:id,relation:'REFERENCES'});}
   for(const x of (scan.tracking?.links||[])){const id=add(`url:${x.url}`,'URL',x.url,x.malformed?'ERROR':'OBSERVED',x.type==='TRACKING'?'HIGH':'MEDIUM');edges.push({from:msg,to:id,relation:x.type||'LINK'});}
@@ -824,7 +829,7 @@ async function ipHealth(target,timeoutMs=5000){
   const fcrdns=host?await localDnsResolve(host,net.isIPv4(ip)?'A':'AAAA',timeoutMs).catch(()=>[]):[];
   return {target:ip,status:'OBSERVED',ptr:{status:host?'PASS':'ZERO_FOUND',hostnames:ptr},fcrdns:{status:fcrdns.some(x=>String(x).replace(/\.$/,'')===ip)?'PASS':'WARNING',addresses:fcrdns},rdap,ports,asn:{status:'NOT_AVAILABLE',reason:'No ASN provider configured'},location:{status:'NOT_AVAILABLE',reason:'No geolocation provider configured'},dnsbl:{status:'NOT_AVAILABLE',reason:'No DNSBL provider configured'},smtp:{status:'NOT_TESTED',reason:'TCP reachability does not prove SMTP banner or STARTTLS capability'},generatedAt:now()};
 }
-const warmupObservations=[];
+
 function warmupObservation(body){return {id:'warm_'+Date.now().toString(36),at:now(),senderIp:String(body.senderIp||''),day:Number(body.day||0),plannedVolume:Number(body.plannedVolume||0),observedVolume:Number(body.observedVolume||0),bounceEvidence:body.bounceEvidence??'NOT_CONNECTED',complaintEvidence:body.complaintEvidence??'NOT_CONNECTED',deferralEvidence:body.deferralEvidence??'NOT_CONNECTED',smtpEvidence:body.smtpEvidence??'NOT_CONNECTED',dnsEvidence:body.dnsEvidence??'NOT_CONNECTED',tlsEvidence:body.tlsEvidence??'NOT_CONNECTED',seedEvidence:body.seedEvidence??'NOT_CONNECTED',status:String(body.status||'OBSERVED'),notes:String(body.notes||'')};}
 function seedHealth(){return {status:'NOT_CONNECTED',placement:'NOT_TESTED',provenance:'NOT_CONNECTED',reason:'No authorized Gmail API/IMAP connector is configured in this build',generatedAt:now()};}
 const TOOL_CATALOG=Object.freeze([
@@ -835,14 +840,23 @@ const TOOL_CATALOG=Object.freeze([
 'URL_AUDIT','TRACKING_PARAMETER_AUDIT','REDIRECT_CHAIN','PIXEL_ANALYZER','TRACKING_DOMAIN_HEALTH',
 'CAMPAIGN_FORENSICS','WARMUP_IP','SEED_HEALTH','MIME_PARSER','IMAGE_PREVIEW','BULK_VERIFICATION','ISSUE_CENTER','REPORT_EXPORT','EVIDENCE_GRAPH','AI_ADVISOR'
 ]);
-function capabilities(){return {version:VERSION,localMode:!hosted,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED â€” opt-in confirmation required',events:'NOT_CONFIGURED'}}}
+function capabilities(){return {version:VERSION,historyStorage:workspaces.persistent?"PostgreSQL":"Temporary memory",localMode:!hosted,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED â€” opt-in confirmation required',events:'NOT_CONFIGURED'}}}
 function toolCatalog(){
-  const implemented=new Set(['A','AAAA','CNAME','MX','NS','PTR','SRV','SOA','TXT','CAA','DS','DNSKEY','RRSIG','NSEC','NSEC3PARAM','IPSECKEY','TLSA','SVCB','HTTPS','NAPTR','DNS_ALL','FULL_DNS','DNS_COMPARE','PROPAGATION','HTTP','HTTPS_CHECK','TLS','CERT','TCP','PING','TRACE','REVERSE','FCRDNS','PORT_MATRIX','SMTP','STARTTLS','MAIL_SERVER_HEALTH','WHOIS','RDAP','ARIN','ASN','LOCATION','BLACKLIST','DNSBL','DNSSEC','MTA_STS','TLS_RPT','BIMI','DANE_TLSA','SECURITY_HEADERS','SECURITY_BASELINE','URL_AUDIT','TRACKING_PARAMETER_AUDIT','REDIRECT_CHAIN','PIXEL_ANALYZER','TRACKING_DOMAIN_HEALTH','CAMPAIGN_FORENSICS','WARMUP_IP','SEED_HEALTH','MIME_PARSER','IMAGE_PREVIEW','BULK_VERIFICATION','ISSUE_CENTER','REPORT_EXPORT','EVIDENCE_GRAPH','AI_ADVISOR']);
-  return {version:VERSION,toolCount:TOOL_CATALOG.length,tools:TOOL_CATALOG.map(name=>({name,status:implemented.has(name)?'IMPLEMENTED':'NOT_AVAILABLE'})),note:'IMPLEMENTED means the application has a safe route/module for the tool. Provider-dependent intelligence may still return NOT_AVAILABLE/NOT_CONNECTED evidence.'};
+  const status=name=>{
+    if(['ASN','ARIN','LOCATION','SEED_HEALTH'].includes(name))return 'NOT_CONNECTED';
+    if(['PING','TRACE'].includes(name)&&process.platform!=='win32')return 'WINDOWS_ONLY';
+    if(['SMTP','STARTTLS'].includes(name))return 'TCP_ONLY';
+    if(name==='PROPAGATION')return 'INCONCLUSIVE';
+    if(name==='AI_ADVISOR')return 'LOCAL_RULES';
+    if(name==='BULK_VERIFICATION')return 'DOMAIN_ONLY';
+    if(name==='DNSSEC')return 'RECORDS_ONLY';
+    return 'AVAILABLE';
+  };
+  return {version:VERSION,toolCount:TOOL_CATALOG.length,tools:TOOL_CATALOG.map(name=>({name,status:status(name)}))};
 }
 function validateScanSchema(s){const required=['message','authentication','mime','content','tracking','issues','health','summary'];const missing=required.filter(k=>!(k in (s||{})));return {valid:missing.length===0,missing,schema:'emailguard.scan.v1'};}
 function compareCampaign(scans){const arr=(scans||[]).slice(0,20);return {count:arr.length,generatedAt:now(),items:arr.map((s,i)=>({index:i,subject:s.message?.subject||'',fingerprint:scanFingerprint(s),health:s.health,counts:s.summary}))};}
-function forensicsDashboard(){
+function forensicsDashboard(scanHistory){
   const items=[...scanHistory].reverse();
   const domains=new Set();
   const issueMap=new Map();
@@ -934,9 +948,15 @@ async function route(req,res) {
     }catch(e){return json(res,400,{error:e.message||'Authentication request failed'})}
   }
   if(url.pathname.startsWith('/api/') && !auth.current(req))return json(res,401,{error:'Sign in is required.'});
+  const user=auth.current(req);
+  let space;
+  if(user && url.pathname.startsWith('/api/')){
+    try{space=await workspaces.get(user)}catch{return json(res,503,{error:'History storage unavailable'})}
+  }
+  const {scanHistory,auditLog,warmupPlans,warmupObservations}=space||{};
   if(url.pathname.startsWith('/api/admin/') && auth.current(req)?.role!=='admin')return json(res,403,{error:'Administrator access is required.'});
   if(req.method==='GET' && /^\/(dashboard|issue-center)\.html$/.test(url.pathname)&&!auth.current(req)){res.writeHead(302,{Location:'/login.html'});return res.end()}
-  if(req.method==='GET' && url.pathname==='/api/forensics-dashboard') return json(res,200,forensicsDashboard());
+  if(req.method==='GET' && url.pathname==='/api/forensics-dashboard') return json(res,200,forensicsDashboard(scanHistory));
   if(req.method==='GET' && url.pathname==='/api/asset-preview') {
     const raw=url.searchParams.get('url')||''; const u=safeUrl(raw);
     if(!u || u.protocol!=='https:') return json(res,400,{error:'Valid HTTPS image URL required'});
@@ -958,17 +978,12 @@ async function route(req,res) {
   if(req.method==='GET' && url.pathname==='/api/seed/health') return envelopeJson(res,200,Date.now(),true,seedHealth(),[],[]);
   if(req.method==='GET' && url.pathname==='/api/warmup/monitor') return envelopeJson(res,200,Date.now(),true,{items:warmupObservations},[],[]);
   if(req.method==='GET' && (url.pathname==='/' || !url.pathname.startsWith('/api/'))) {
-    // Serve both layouts: V19 root files and the older V18 public/ layout.
-    // This prevents a valid server from returning JSON {\"error\":\"Not found\"}
-    // simply because the UI files were kept under public/.
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
     const publicRel=rel.replace(/^public\//,'');
     const publicFiles=new Set(['index.html','login.html','dashboard.html','issue-center.html','client.js','ui-fallback.css']);
     if(!publicFiles.has(publicRel))return json(res,404,{error:'Not found',path:url.pathname});
-    const candidates = [path.resolve(ROOT, publicRel), path.resolve(PUBLIC, publicRel)];
-    if (publicRel === 'index.html') candidates.unshift(path.join(PUBLIC, 'index.html'));
-    let file = candidates.find(f => { try { return isWithin(ROOT,f) && fs.existsSync(f) && fs.statSync(f).isFile(); } catch { return false; } });
-    if (!file) return json(res,404,{error:'Not found',path:url.pathname,hint:'Place index.html in the project root or public/'});
+    if(publicRel!==rel){res.writeHead(302,{Location:'/'+publicRel});return res.end()}
+    const file=path.join(ROOT,publicRel);
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'self'; object-src 'none'",'Referrer-Policy':'same-origin'});
     return fs.createReadStream(file).pipe(res);
   }
@@ -985,8 +1000,8 @@ async function route(req,res) {
     if(url.pathname==='/api/warmup/ip-health') { try{return envelopeJson(res,200,startedAt,true,await ipHealth(body.ip||body.target,body.timeoutMs),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'WARMUP_IP_HEALTH_ERROR',e.message,false)} }
     if(url.pathname==='/api/warmup/monitor') { try{const item=warmupObservation(body);warmupObservations.push(item);if(warmupObservations.length>500)warmupObservations.shift();return envelopeJson(res,201,startedAt,true,item,[],[])}catch(e){return errorEnvelope(res,400,startedAt,'WARMUP_MONITOR_ERROR',e.message,false)} }
     if(url.pathname==='/api/seed/health') return envelopeJson(res,200,startedAt,true,seedHealth(),[],[]);
-    if(url.pathname==='/api/campaign/scan') { if(!String(body.rawEmail||'').trim()) return errorEnvelope(res,400,startedAt,'VALIDATION_ERROR','rawEmail is required',false); try{return envelopeJson(res,200,startedAt,true,await scan(String(body.rawEmail||''),body),[],[])}catch(e){return errorEnvelope(res,500,startedAt,'CAMPAIGN_SCAN_ERROR',e.message,true)} }
-    if(url.pathname==='/api/campaign/preflight') { try{const sc=body.scan||await scan(String(body.rawEmail||''),body); return envelopeJson(res,200,startedAt,true,preflightFromScan(sc),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'PREFLIGHT_ERROR',e.message,false)} }
+    if(url.pathname==='/api/campaign/scan') { if(!String(body.rawEmail||'').trim()) return errorEnvelope(res,400,startedAt,'VALIDATION_ERROR','rawEmail is required',false); try{return envelopeJson(res,200,startedAt,true,await scan(String(body.rawEmail||''),body,space),[],[])}catch(e){return errorEnvelope(res,500,startedAt,'CAMPAIGN_SCAN_ERROR',e.message,true)} }
+    if(url.pathname==='/api/campaign/preflight') { try{const sc=body.scan||await scan(String(body.rawEmail||''),body,space); return envelopeJson(res,200,startedAt,true,preflightFromScan(sc),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'PREFLIGHT_ERROR',e.message,false)} }
     if(url.pathname==='/api/link/check') { try{const u=String(body.url||'').trim(); if(!u)return errorEnvelope(res,400,startedAt,'VALIDATION_ERROR','url is required'); const r=await enrichUrl(u,body.timeoutMs||8000,body.maxRedirects||8); return envelopeJson(res,200,startedAt,true,{url:u,result:r},[],[])}catch(e){return errorEnvelope(res,400,startedAt,'LINK_CHECK_ERROR',e.message,false)} }
     if(url.pathname==='/api/landing/check') { try{const u=String(body.url||'').trim(); if(!u)return errorEnvelope(res,400,startedAt,'VALIDATION_ERROR','url is required'); const r=await enrichUrl(u,body.timeoutMs||8000,body.maxRedirects||8); return envelopeJson(res,200,startedAt,true,{url:u,result:r},[],[])}catch(e){return errorEnvelope(res,400,startedAt,'LANDING_CHECK_ERROR',e.message,false)} }
     if(url.pathname==='/api/domain/summary') { try{return envelopeJson(res,200,startedAt,true,await domainSummary(String(body.domain||''),body.timeoutMs),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'DOMAIN_SUMMARY_ERROR',e.message,false)} }
@@ -995,13 +1010,13 @@ async function route(req,res) {
     if(url.pathname==='/api/bulk/verify') { try{return envelopeJson(res,200,startedAt,true,await bulkVerify(Array.isArray(body.emails)?body.emails:[]),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'BULK_VERIFY_ERROR',e.message,false)} }
     if(url.pathname==='/api/compare') { try{return envelopeJson(res,200,startedAt,true,compareCampaign(body.scans||[]),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'COMPARE_ERROR',e.message,false)} }
     if(url.pathname==='/api/dmarc/report') { try{return envelopeJson(res,200,startedAt,true,parseDmarcXml(body.xml||body.report||''),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'DMARC_REPORT_ERROR',e.message,false)} }
-    if(url.pathname==='/api/warmup/plans' && req.method==='POST') { const plan={id:'warmup_'+Date.now().toString(36),createdAt:now(),name:String(body.name||'Unnamed plan'),domain:String(body.domain||''),stream:body.stream==='transactional'?'transactional':'marketing',dailyCap:clamp(body.dailyCap,1,100000,100),ramp:Array.isArray(body.ramp)?body.ramp.slice(0,30):[],consentState:String(body.consentState||'UNKNOWN'),dryRun:body.dryRun!==false,manualApproval:body.manualApproval!==false,stopConditions:body.stopConditions||{},status:'PLANNED',metrics:{attempted:0,delivered:'NOT_CONNECTED',bounced:'NOT_CONNECTED',complaints:'NOT_CONNECTED',unsubscribes:'NOT_CONNECTED'}}; warmupPlans.push(plan); audit('WARMUP_PLAN_CREATED',{id:plan.id,domain:plan.domain,stream:plan.stream}); return envelopeJson(res,201,startedAt,true,plan,[],[]); }
+    if(url.pathname==='/api/warmup/plans' && req.method==='POST') { const plan={id:'warmup_'+Date.now().toString(36),createdAt:now(),name:String(body.name||'Unnamed plan'),domain:String(body.domain||''),stream:body.stream==='transactional'?'transactional':'marketing',dailyCap:clamp(body.dailyCap,1,100000,100),ramp:Array.isArray(body.ramp)?body.ramp.slice(0,30):[],consentState:String(body.consentState||'UNKNOWN'),dryRun:body.dryRun!==false,manualApproval:body.manualApproval!==false,stopConditions:body.stopConditions||{},status:'PLANNED',metrics:{attempted:0,delivered:'NOT_CONNECTED',bounced:'NOT_CONNECTED',complaints:'NOT_CONNECTED',unsubscribes:'NOT_CONNECTED'}}; warmupPlans.push(plan); audit(auditLog,'WARMUP_PLAN_CREATED',{id:plan.id,domain:plan.domain,stream:plan.stream}); return envelopeJson(res,201,startedAt,true,plan,[],[]); }
     if(url.pathname==='/api/warmup/plans' && req.method==='GET') return envelopeJson(res,200,startedAt,true,{items:warmupPlans},[],[]);
-    const warmupDry=url.pathname.match(/^\/api\/warmup\/plans\/([^/]+)\/dry-run$/); if(warmupDry){ const plan=warmupPlans.find(x=>x.id===warmupDry[1]); if(!plan)return errorEnvelope(res,404,startedAt,'PLAN_NOT_FOUND','Warmup plan not found'); const result={planId:plan.id,mode:'DRY_RUN',status:'NO_SEND',actions:[{action:'CHECK_CONSENT',state:plan.consentState},{action:'CHECK_STOP_CONDITIONS',state:'NOT_CONNECTED'},{action:'CALCULATE_NEXT_CAP',state:'CALCULATED_FROM_PLAN'}],message:'No email is sent by dry-run mode.'}; audit('WARMUP_DRY_RUN',{id:plan.id}); return envelopeJson(res,200,startedAt,true,result,[],[]); }
+    const warmupDry=url.pathname.match(/^\/api\/warmup\/plans\/([^/]+)\/dry-run$/); if(warmupDry){ const plan=warmupPlans.find(x=>x.id===warmupDry[1]); if(!plan)return errorEnvelope(res,404,startedAt,'PLAN_NOT_FOUND','Warmup plan not found'); const result={planId:plan.id,mode:'DRY_RUN',status:'NO_SEND',actions:[{action:'CHECK_CONSENT',state:plan.consentState},{action:'CHECK_STOP_CONDITIONS',state:'NOT_CONNECTED'},{action:'CALCULATE_NEXT_CAP',state:'CALCULATED_FROM_PLAN'}],message:'No email is sent by dry-run mode.'}; audit(auditLog,'WARMUP_DRY_RUN',{id:plan.id}); return envelopeJson(res,200,startedAt,true,result,[],[]); }
     if(url.pathname==='/api/history' && req.method==='GET') return envelopeJson(res,200,startedAt,true,{items:scanHistory.map(x=>({generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,summary:x.summary,health:x.health}))},[],[]);
     if(url.pathname==='/api/audit-log' && req.method==='GET') return envelopeJson(res,200,startedAt,true,{items:auditLog.slice(-100)},[],[]);
     if(url.pathname==='/api/providers' && req.method==='GET') return envelopeJson(res,200,startedAt,true,capabilities().providers,[],[]);
-    if(url.pathname==='/api/scan') return json(res,200,await scan(String(body.rawEmail||''),body));
+    if(url.pathname==='/api/scan') return json(res,200,await scan(String(body.rawEmail||''),body,space));
     if(url.pathname==='/api/domain-summary') return json(res,200,await domainSummary(String(body.domain||''),body.timeoutMs));
     if(url.pathname==='/api/domain-cli') return json(res,200,{domain:domainOf(body.domain),dns:await dnsRecords(domainOf(body.domain)),http:await httpProbe('https://'+domainOf(body.domain),{timeoutMs:body.timeoutMs,maxRedirects:8}),tls:await tlsProbe(domainOf(body.domain),443,body.timeoutMs)});
     if(url.pathname==='/api/system-tool') return json(res,200,await systemTool(body.type,body.target,body.timeoutMs));
