@@ -317,6 +317,62 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
           <div class="forensic-metric"><span>LAST SCAN</span><b id="fm-last">N/A</b><small id="fm-last-detail">no scan loaded</small></div>
         </div>
 
+        <section id="v31-operations-console" class="mt-2 border border-slate-800 bg-[#071017]">
+  <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+    <div><span class="text-cyan-300 font-bold">V31 OPERATIONS / EVIDENCE CONSOLE</span><span class="ml-2 text-slate-500 text-[9px]">LIVE EVIDENCE • NO FABRICATED RESULTS</span></div>
+<span class="text-[9px] text-emerald-400">V31.2030.6</span>
+  </div>
+  <div class="grid grid-cols-12 gap-2 p-2">
+    <div class="col-span-12 lg:col-span-6 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">DNS PROVIDER COMPARISON</div>
+      <div class="grid grid-cols-12 gap-1">
+        <input id="v31-dns-target" aria-label="DNS comparison domain" class="col-span-8 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="example.com" />
+        <select id="v31-dns-type" aria-label="DNS record type" class="col-span-4 bg-[#0d1218] border border-slate-700 p-2 text-[10px]"><option>A</option><option>AAAA</option><option>MX</option><option>NS</option><option>SOA</option><option>TXT</option><option>CAA</option><option>DNSKEY</option></select>
+        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;document.getElementById('system-tool-type').value=document.getElementById('v31-dns-type').value;runDnsCompare()">COMPARE LOCAL / GOOGLE / CLOUDFLARE</button>
+        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;runDnsSuite()">RUN ALL DNS</button>
+      </div>
+    </div>
+    <div class="col-span-12 lg:col-span-6 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">SENDER IP HEALTH / PORT MATRIX</div>
+      <div class="grid grid-cols-12 gap-1">
+        <input id="v31-ip-target" aria-label="Sender IP" class="col-span-8 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="203.0.113.10" />
+        <button type="button" class="evidence-action col-span-4" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runIpHealth()">IP HEALTH</button>
+        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runPortMatrix()">PORT MATRIX</button>
+        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runTerminalEvidence('TCP25')">TERMINAL TCP 25</button>
+      </div>
+    </div>
+    <div class="col-span-12 lg:col-span-7 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2" id="terminal-heading">TERMINAL EVIDENCE · USES DNS TARGET</div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-1">
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('A','v31-dns-target')">Resolve A<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('MX','v31-dns-target')">Resolve MX<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TXT','v31-dns-target')">Resolve TXT<small>WINDOWS</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('NSLOOKUP','v31-dns-target')">NSLOOKUP<small>ALL</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TCP443','v31-dns-target')">TCP 443<small>TEST-NET</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('PING','v31-dns-target')">PING<small>4 PACKETS</small></button>
+        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TRACE','v31-dns-target')">TRACE<small>TRACERT -D</small></button>
+      </div>
+    </div>
+    <div class="col-span-12 lg:col-span-5 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">GMAIL SEED HEALTH</div>
+      <div class="text-[9px] text-slate-400 mb-2">Mailbox placement requires an authorized Gmail API/IMAP connector.</div>
+      <button type="button" class="evidence-action" onclick="runSeedHealth()">CHECK CONNECTOR STATE</button>
+      <pre id="seed-health-result" class="mt-2 max-h-40 overflow-auto text-[9px] text-slate-400">NOT_TESTED</pre>
+    </div>
+    <div class="col-span-12 panel-border p-2">
+      <div class="text-amber-300 font-bold mb-2">WARMUP MONITORING / PLANNING</div>
+      <div class="grid grid-cols-12 gap-1">
+        <input id="v31-warmup-ip" aria-label="Warmup sender IP" class="col-span-12 md:col-span-3 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Sender IP" />
+        <input id="v31-warmup-planned" aria-label="Planned volume" type="number" class="col-span-6 md:col-span-2 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Planned" />
+        <input id="v31-warmup-observed" aria-label="Observed volume" type="number" class="col-span-6 md:col-span-2 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Observed" />
+        <button type="button" class="evidence-action col-span-6 md:col-span-2" onclick="v31RecordWarmup()">RECORD OBSERVATION</button>
+        <button type="button" class="evidence-action col-span-6 md:col-span-3" onclick="v31LoadWarmup()">LOAD OBSERVATIONS</button>
+      </div>
+      <pre id="v31-warmup-result" class="mt-2 max-h-48 overflow-auto text-[9px] text-slate-400">NOT_TESTED</pre>
+    </div>
+  </div>
+</section>
+
         <div class="forensics-tools-grid">
           <article class="forensic-tool"><i class="fa-solid fa-file-waveform"></i><div><b>SCAN HISTORY</b><p>View completed campaign scan records.</p></div><button type="button" onclick="v30History()">OPEN SCAN HISTORY</button></article>
           <article class="forensic-tool"><i class="fa-solid fa-diagram-project"></i><div><b>EVIDENCE GRAPH</b><p>Explore relationships between email, domains, URLs and assets.</p></div><button type="button" onclick="v30Graph()">OPEN EVIDENCE GRAPH</button></article>
@@ -917,61 +973,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 
 
-<section id="v31-operations-console" class="mt-2 border border-slate-800 bg-[#071017]">
-  <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
-    <div><span class="text-cyan-300 font-bold">V31 OPERATIONS / EVIDENCE CONSOLE</span><span class="ml-2 text-slate-500 text-[9px]">LIVE EVIDENCE • NO FABRICATED RESULTS</span></div>
-<span class="text-[9px] text-emerald-400">V31.2030.6</span>
-  </div>
-  <div class="grid grid-cols-12 gap-2 p-2">
-    <div class="col-span-12 lg:col-span-6 panel-border p-2">
-      <div class="text-amber-300 font-bold mb-2">DNS PROVIDER COMPARISON</div>
-      <div class="grid grid-cols-12 gap-1">
-        <input id="v31-dns-target" aria-label="DNS comparison domain" class="col-span-8 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="example.com" />
-        <select id="v31-dns-type" aria-label="DNS record type" class="col-span-4 bg-[#0d1218] border border-slate-700 p-2 text-[10px]"><option>A</option><option>AAAA</option><option>MX</option><option>NS</option><option>SOA</option><option>TXT</option><option>CAA</option><option>DNSKEY</option></select>
-        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;document.getElementById('system-tool-type').value=document.getElementById('v31-dns-type').value;runDnsCompare()">COMPARE LOCAL / GOOGLE / CLOUDFLARE</button>
-        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-dns-target').value;runDnsSuite()">RUN ALL DNS</button>
-      </div>
-    </div>
-    <div class="col-span-12 lg:col-span-6 panel-border p-2">
-      <div class="text-amber-300 font-bold mb-2">SENDER IP HEALTH / PORT MATRIX</div>
-      <div class="grid grid-cols-12 gap-1">
-        <input id="v31-ip-target" aria-label="Sender IP" class="col-span-8 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="203.0.113.10" />
-        <button type="button" class="evidence-action col-span-4" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runIpHealth()">IP HEALTH</button>
-        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runPortMatrix()">PORT MATRIX</button>
-        <button type="button" class="evidence-action col-span-6" onclick="openSystemTools();document.getElementById('system-tool-target').value=document.getElementById('v31-ip-target').value;runTerminalEvidence('TCP25')">TERMINAL TCP 25</button>
-      </div>
-    </div>
-    <div class="col-span-12 lg:col-span-7 panel-border p-2">
-      <div class="text-amber-300 font-bold mb-2" id="terminal-heading">TERMINAL EVIDENCE · USES DNS TARGET</div>
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-1">
-        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('A','v31-dns-target')">Resolve A<small>WINDOWS</small></button>
-        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('MX','v31-dns-target')">Resolve MX<small>WINDOWS</small></button>
-        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TXT','v31-dns-target')">Resolve TXT<small>WINDOWS</small></button>
-        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('NSLOOKUP','v31-dns-target')">NSLOOKUP<small>ALL</small></button>
-        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TCP443','v31-dns-target')">TCP 443<small>TEST-NET</small></button>
-        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('PING','v31-dns-target')">PING<small>4 PACKETS</small></button>
-        <button type="button" class="tool-btn" onclick="openSystemTools();runTerminalEvidence('TRACE','v31-dns-target')">TRACE<small>TRACERT -D</small></button>
-      </div>
-    </div>
-    <div class="col-span-12 lg:col-span-5 panel-border p-2">
-      <div class="text-amber-300 font-bold mb-2">GMAIL SEED HEALTH</div>
-      <div class="text-[9px] text-slate-400 mb-2">Mailbox placement requires an authorized Gmail API/IMAP connector.</div>
-      <button type="button" class="evidence-action" onclick="runSeedHealth()">CHECK CONNECTOR STATE</button>
-      <pre id="seed-health-result" class="mt-2 max-h-40 overflow-auto text-[9px] text-slate-400">NOT_TESTED</pre>
-    </div>
-    <div class="col-span-12 panel-border p-2">
-      <div class="text-amber-300 font-bold mb-2">WARMUP MONITORING / PLANNING</div>
-      <div class="grid grid-cols-12 gap-1">
-        <input id="v31-warmup-ip" aria-label="Warmup sender IP" class="col-span-12 md:col-span-3 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Sender IP" />
-        <input id="v31-warmup-planned" aria-label="Planned volume" type="number" class="col-span-6 md:col-span-2 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Planned" />
-        <input id="v31-warmup-observed" aria-label="Observed volume" type="number" class="col-span-6 md:col-span-2 bg-[#0d1218] border border-slate-700 p-2 text-[10px]" placeholder="Observed" />
-        <button type="button" class="evidence-action col-span-6 md:col-span-2" onclick="v31RecordWarmup()">RECORD OBSERVATION</button>
-        <button type="button" class="evidence-action col-span-6 md:col-span-3" onclick="v31LoadWarmup()">LOAD OBSERVATIONS</button>
-      </div>
-      <pre id="v31-warmup-result" class="mt-2 max-h-48 overflow-auto text-[9px] text-slate-400">NOT_TESTED</pre>
-    </div>
-  </div>
-</section>
+
 
 <script>
 async function v31RecordWarmup(){
