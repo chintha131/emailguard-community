@@ -72,7 +72,7 @@ Content-Type: text/html; charset=utf-8
   window.clearScannerInputs=function(){localStorage.removeItem(restoreKey);['raw-email-input','expected-url-input','expected-landing-input','manual-pixel-input','test-recipient-input'].forEach(id=>{const e=$(id);if(e)e.value=''});state.currentScan=null;state.issues=[];resetEvidenceView();
     for(const id of ['stage08-landing-urls','stage05-tracking-url','param-raw-url','param-expected-url'])text(id,'');;$('mail-insights')?.remove();
     for(const key of ['spf','dkim','dmarc','links','pixel','landing'])text('ticker-'+key,key.toUpperCase()+' · NOT TESTED');
-    window.paintEvidence?.();renderIssueCenter([]);renderInventory(null);notify('SCANNER INPUTS CLEARED')};
+    window.paintEvidence?.();window.syncAdvisor?.();renderIssueCenter([]);renderInventory(null);notify('SCANNER INPUTS CLEARED')};
 window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:'{}'})}finally{window.clearScannerInputs();state.activeTab='dashboard';state.activeAIMode='chat';sessionStorage.clear();location.assign('/login.html?loggedOut=1')}};
   window.openEvidenceUrl=u=>/^https?:\/\//i.test(u||'')&&window.open(u,'_blank','noopener,noreferrer');
   function renderInventory(d){
@@ -151,7 +151,7 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
     html('ticker-links',`Links <b>${esc(s.linksFound??0)} clickable</b> · URLs <b>${esc(s.urlReferencesFound??0)}</b> · Tracked <b>${esc(s.trackingUrlsFound??0)}</b>`);
     html('ticker-pixel',`Open pixel <b>${esc(s.pixelsFound??0)} detected</b> · Possible <b>${esc(s.possiblePixelsFound??0)}</b> · Unsubscribe <b>${esc(s.unsubscribeFound??0)}</b>`);
     html('ticker-landing',`Landing page <b>${esc(dg.landingHttp?.finalStatus??'Not tested')}</b>`);html('ticker-score',`EVIDENCE STATUS: <b>${esc(h.status||'NOT_TESTED')}</b>`);
-    window.paintEvidence?.();
+    window.paintEvidence?.();window.syncAdvisor?.();
     html('stage01-body',`<div class="grid grid-cols-2 lg:grid-cols-4 gap-2"><div><span class="text-slate-500">RECIPIENT</span><div class="data-value break-all">${esc(d.message?.to||'—')}</div></div><div><span class="text-slate-500">MAILBOX PLACEMENT</span><div class="neutral-status">UNVERIFIED</div><small>Mailbox placement data is not connected to this scan.</small></div><div><span class="text-slate-500">EVENT DB</span><div class="neutral-status">UNVERIFIED</div><small>Event database is not connected.</small></div><div><span class="text-slate-500">SOURCE</span><div class="text-emerald-400">PARSED</div></div></div>`);
     html('stage02-body',`<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${metric('FROM',d.message?.from||'—')}${metric('TO',d.message?.to||'—')}${metric('SUBJECT',d.message?.subject||'—')}${metric('MESSAGE-ID',d.message?.messageId||'—')}</div><div class="mt-2">${pre({mime:d.mime,content:d.content})}</div>`);
     html('stage03-body',pre(a));
@@ -453,8 +453,8 @@ window.runDomainHyperView=async()=>{const d=String($('domain-hyper-input')?.valu
   window.seedBulk=()=>{};function seedBulk(){/* intentionally empty: no fake recipients */}
   function seedAI(){const e=$('ai-user-query');if(e&&!e.value)e.value='Explain the highest-priority evidence-backed findings in the current scan.'}
   window.setAIPrompt=q=>{if($('ai-user-query'))$('ai-user-query').value=q;window.switchTab('ai')};
-  window.sendAIQuery=async()=>{const q=String($('ai-user-query')?.value||'').trim();if(!q)return notify('ENTER AN AI QUESTION',false);if(!state.currentScan)return notify('RUN A SCAN FIRST',false);try{const r=await api('/api/ai-advisor',{query:q,scan:state.currentScan});$('ai-response-box').insertAdjacentHTML('beforeend',`<strong>${esc(q)}</strong><pre class="cmd-block">${esc(r.text||'')}</pre>`);text('ai-status-indicator','GROUNDED ANALYSIS COMPLETE')}catch(e){html('ai-response-box',`<div class="text-rose-300">${esc(e.message)}</div>`)}};
-  window.generateAIReport=async()=>{window.switchTab('ai');if($('ai-user-query'))$('ai-user-query').value='Summarize the current scan and identify the highest-priority evidence-backed root causes.';await window.sendAIQuery()};
+  window.sendAIQuery=async()=>{const q=String($('ai-user-query')?.value||'').trim();if(!q)return notify('ENTER AN AI QUESTION',false);if(!state.currentScan)return notify('RUN A SCAN FIRST',false);const report=state.currentScan;try{const r=await api('/api/ai-advisor',{query:q,scan:report});if(report!==state.currentScan)return;$('ai-response-box').insertAdjacentHTML('beforeend',`<strong>${esc(q)}</strong><pre class="cmd-block">${esc(r.text||'')}</pre>`);text('ai-status-indicator','GROUNDED ANALYSIS COMPLETE')}catch(e){if(report!==state.currentScan)return;html('ai-response-box',`<div class="text-rose-300">${esc(e.message)}</div>`)}};
+  window.generateAIReport=async()=>{window.switchTab('ai');switchAIMode('chat');if($('ai-user-query'))$('ai-user-query').value='Summarize the current scan and identify the highest-priority evidence-backed root causes.';await window.sendAIQuery()};
   window.runAdvancedSelfTest=async()=>{
     $('advanced-test-modal')?.classList.remove('hidden');
     text('advanced-test-status','RUNNING SYSTEM SELF TEST...');

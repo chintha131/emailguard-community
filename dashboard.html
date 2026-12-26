@@ -519,24 +519,20 @@
     <!-- =================================================================== -->
     <div id="view-ai" data-eg-view="ai" class="col-span-12 hidden flex-col space-y-2 overflow-y-auto">
       <div class="bg-[#080c10] panel-border p-2 flex flex-wrap items-center justify-between gap-2 rounded-sm">
-        <div class="flex items-center space-x-2">
-          <span class="amber-header px-2 py-0.5 text-xs font-bold">EMAILGUARD GROUNDED AI LABS</span>
-          <span class="text-slate-400 text-[10px]">MODE: <strong class="text-amber-400">LOCAL GROUNDED ADVISOR</strong> // NO EXTERNAL KEY REQUIRED</span>
-        </div>
-        
+        <h1>AI Labs</h1>
         <div class="flex items-center space-x-1 text-[10px]">
           <button type="button" id="aimode-chat" onclick="switchAIMode('chat')" class="amber-header px-2 py-0.5 font-bold">
-            <i class="fa-solid fa-message mr-1"></i>GROUNDED ADVISOR
+            <i class="fa-solid fa-message mr-1"></i>Scan advisor
           </button>
           <button type="button" id="aimode-copy" onclick="switchAIMode('copy')" class="bg-[#141b22] text-slate-300 border border-slate-700 px-2 py-0.5 font-bold hover:text-amber-400">
-            <i class="fa-solid fa-heading mr-1"></i>COPY EVALUATOR
+            <i class="fa-solid fa-heading mr-1"></i>Copy evaluator
           </button>
           
           <button type="button" id="aimode-banner" onclick="switchAIMode('banner')" class="bg-[#141b22] text-slate-300 border border-slate-700 px-2 py-0.5 font-bold hover:text-amber-400">
-            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>TEXT BANNER
+            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Text banner
           </button>
           <button type="button" id="aimode-repair" onclick="switchAIMode('repair')" class="bg-[#141b22] text-slate-300 border border-slate-700 px-2 py-0.5 font-bold hover:text-amber-400">
-            <i class="fa-solid fa-wrench mr-1"></i>REDACTED SUMMARY
+            <i class="fa-solid fa-wrench mr-1"></i>Redacted summary
           </button>
         </div>
       </div>
@@ -553,47 +549,29 @@
         </div>
       </div>
 
-      <div id="aipanel-chat" class="grid grid-cols-12 gap-2 flex-1">
-        <div class="col-span-12 lg:col-span-4 bg-[#080c10] panel-border p-3 flex flex-col space-y-2.5 rounded-sm">
-          <span class="font-bold text-amber-400 text-xs">DIAGNOSTIC PROMPT ASSISTANT</span>
-          <div class="space-y-1.5">
-            <button type="button" onclick="setAIPrompt('Explain why tracking parameter sub1 missing in raw email causes dashboard click tracking failures.')" class="w-full text-left bg-[#0d1218] hover:bg-amber-500/10 border border-slate-800 p-2 text-[10px] text-slate-300 hover:text-amber-400 transition-all font-mono">
-              &gt; DIAGNOSE TRACKING PARAMETER MISMATCH
-            </button>
-            <button type="button" onclick="setAIPrompt('Research using Google search the latest Google & Yahoo deliverability bulk sender requirements for DMARC p=reject.')" class="w-full text-left bg-[#0d1218] hover:bg-amber-500/10 border border-slate-800 p-2 text-[10px] text-slate-300 hover:text-amber-400 transition-all font-mono">
-              &gt; GOOGLE/YAHOO BULK SENDER RULES (GROUNDED)
-            </button>
+            <section id="aipanel-chat">
+        <article class="panel-border advisor-form">
+          <h2>Review a campaign</h2>
+          <label for="advisor-scan">Scan to review</label>
+          <select id="advisor-scan"><option value="">Choose a saved scan</option></select>
+          <label for="ai-user-query">What should we check?</label>
+          <div class="topics">
+            <button onclick="setAIPrompt('Check tracking links and pixel evidence.')">Tracking links</button>
+            <button onclick="setAIPrompt('Review SPF, DKIM and DMARC results.')">Authentication</button>
+            <button onclick="setAIPrompt('Summarize priority findings.')">Top issues</button>
           </div>
-
-          <div class="border-t border-slate-800 pt-2 space-y-1">
-            <label class="flex items-center space-x-2 text-[10px] text-amber-400 cursor-pointer">
-              <input type="checkbox" id="chk-grounding" checked class="accent-amber-500" />
-              <span class="font-bold"><i class="fa-solid fa-magnifying-glass mr-1"></i>Enable Google Search Grounding</span>
-            </label>
-          </div>
-
-          <div class="flex-1 flex flex-col justify-end space-y-1.5 pt-2">
-            <textarea id="ai-user-query" class="w-full bg-[#0d1218] border border-slate-700 p-2 text-[10px] text-amber-300 font-mono h-16 focus:border-amber-500 focus:outline-none resize-none" placeholder="Ask AI about deliverability, tracking parameter mapping..."></textarea>
-            <button type="button" onclick="sendAIQuery()" class="amber-header py-2 font-bold text-xs hover:bg-amber-400 transition-all">
-              <i class="fa-solid fa-paper-plane mr-1"></i>RUN GROUNDED ANALYSIS
-            </button>
-          </div>
-        </div>
-
-        <div class="col-span-12 lg:col-span-8 bg-[#080c10] panel-border p-3 flex flex-col space-y-2 rounded-sm">
-          <div class="flex justify-between items-center border-b border-slate-800 pb-1">
-            <span class="font-bold text-slate-300 text-xs flex items-center gap-1.5">
-              <i class="fa-solid fa-terminal text-amber-400"></i>AI ADVISORY RESPONSE OUTPUT
-            </span>
-            <span id="ai-status-indicator" class="text-[9px] text-slate-500 font-mono">READY</span>
-          </div>
-          <div id="ai-response-box" class="flex-1 bg-[#050709] border border-slate-800 p-3 text-[11px] text-slate-200 font-mono overflow-y-auto leading-relaxed space-y-2 rounded">
-            <p class="text-amber-400 font-bold">&gt; LOCAL RULE-BASED ADVISOR READY.</p>
-            <p class="text-slate-400">Run a scan to summarize recorded findings. No external model is connected.</p>
-          </div>
-        </div>
-      </div>
-      <section id="aipanel-copy" class="hidden panel-border p-3">
+          <textarea id="ai-user-query" rows="4" aria-label="Review question"></textarea>
+          <button class="forensics-primary" onclick="sendAIQuery()" disabled>Analyze scan</button>
+          <small>Local rules use the selected report. Web search and external AI are unavailable.</small>
+        </article>
+        <article class="panel-border advisor-result">
+          <div class="row justify-between"><h2>Scan insights</h2><span id="ai-status-indicator" role="status"></span></div>
+          <div id="advisor-empty"><div id="advisor-mark"></div><h2>Choose a scan to get started</h2><p>Run a new scan or load a saved campaign to review authentication, tracking and issues.</p>
+          <div class="row"><button class="forensics-primary" onclick="switchTab('scanner')">Scan an email</button><button onclick="switchTab('history')">View history</button></div></div>
+          <div id="ai-response-box" aria-live="polite"></div>
+        </article>
+      </section>
+<section id="aipanel-copy" class="hidden panel-border p-3">
         <h3>Copy review · local checks</h3>
         <textarea class="w-full p-2" rows="6" id="copy-draft" placeholder="Paste a subject or campaign copy"></textarea>
         <button class="evidence-action" onclick="reviewCopy()">Review copy</button>

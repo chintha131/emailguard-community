@@ -76,7 +76,7 @@ window.chartUpdate=async d=>{
  meta.textContent='Updated '+dateLabel(new Date());scans=data.items.reverse().filter(x=>!+$('days').value||Date.parse(x.generatedAt)>=Date.now()-$('days').value*86400000);
  const counts={},levels={};for(const x of scans){const day=dateLabel(x.generatedAt).slice(0,10);counts[day]=(counts[day]||0)+1;for(const a of x.issues){const k=a.severity||'Info';levels[k]=(levels[k]||0)+1}}
  const list=(obj,empty)=>Object.entries(obj).slice(0,7).map(([k,n])=>`<button class="meter" data-key="${esc(k.toUpperCase())}" title="View matching records"><span>${esc(k)}</span><progress max="${Math.max(...Object.values(obj))}" value="${n}"></progress><b>${n}</b></button>`).join('')||'<p class="empty">'+empty+'</p>';
- $('bars').innerHTML=list(counts,'Run a scan to see activity here.');$('severity').innerHTML=list(levels,'No findings in this range.');renderHistory();renderFindings()
+ $('bars').innerHTML=list(counts,'Run a scan to see activity here.');$('severity').innerHTML=list(levels,'No findings in this range.');renderHistory();renderFindings();window.syncAdvisor?.(data.items)
  }catch(e){notify('History unavailable · '+e.message,false)}
 };
 function csvFile(name,rows){download(name+'.csv',rows.map(r=>r.map(v=>'"'+String(v??'').replace(/^[\s]*[=+\-@]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv')}
@@ -172,9 +172,38 @@ function actions(e,name,clear=true){
 }
 all('.stage-card').forEach((e,i)=>{const wrap=make('details','stage','<summary>Evidence '+String(i+1).padStart(2,'0')+'</summary>');wrap.open=true;e.before(wrap);wrap.append(e);actions(e,'evidence-'+(i+1),false)});
 for(const id of ['system-tool-result','domain-hyper-content','ai-response-box','v30-output'])actions($(id),id);
-$('aipanel-chat').prepend(make('p','note','Local advisor · Uses selected evidence. No web search or external model.'));
+const scanPicker=$('advisor-scan'),reply=$('ai-response-box'),runAdvisor=q('button[onclick="sendAIQuery()"]'),status=$('ai-status-indicator'),empty=$('advisor-empty');
+$('advisor-mark').innerHTML=icon('scan-line');
+let lastReport,choices=[],waiting=false;
+window.syncAdvisor=items=>{
+ if(items)choices=items;
+ const current=state.currentScan;
+ if(lastReport!==current){reply.replaceChildren();lastReport=current}
+ const options=choices.filter(x=>x.scanId!==current?.scanId).map(x=>new Option((x.subject||'Untitled')+' · '+dateLabel(x.generatedAt),x.scanId));
+ scanPicker.replaceChildren(new Option(current?(current.message?.subject||'Selected scan')+' · '+dateLabel(current.generatedAt):'Choose a saved scan',current?.scanId||''),...options);
+ scanPicker.disabled=waiting||!options.length;
+ runAdvisor.disabled=waiting||!current;
+ empty.hidden=!!reply.textContent;
+ empty.querySelector('h2').textContent=current?'Ready to review':'Choose a scan to get started';
+ empty.querySelector('p').textContent=current?'Pick a topic or enter a question, then select Analyze scan.':'Run a new scan or load a saved campaign to review authentication, tracking and issues.';
+ empty.querySelector('.row').hidden=!!current;
+ reply.nextElementSibling.hidden=!reply.textContent;
+ status.textContent=waiting?'Analyzing…':!current?'No scan selected':reply.querySelector('.text-rose-300')?'Analysis failed':reply.textContent?'Analysis complete':'Ready'
+};
+scanPicker.onchange=async()=>{
+ const scanId=scanPicker.value;if(!scanId||waiting)return;
+ waiting=true;scanPicker.disabled=true;runAdvisor.disabled=true;
+ try{const d=await api('/api/scan-history/get',{scanId});EGClient.renderScan(d);if(state.settings.autosave)localStorage.setItem(restoreKey,scanId)}
+ catch(e){notify(e.message,false)}finally{waiting=false;syncAdvisor()}
+};
+reply.nextElementSibling.lastChild.onclick=()=>{reply.replaceChildren();syncAdvisor()};
+syncAdvisor();
 const send=sendAIQuery;
-window.sendAIQuery=async()=>{const b=q('button[onclick="sendAIQuery()"]');b.disabled=true;$('ai-status-indicator').textContent='Analyzing locally…';try{await send()}finally{b.disabled=false;if($('ai-status-indicator').textContent==='Analyzing locally…')$('ai-status-indicator').textContent='No response · check input and selected scan'}};
+window.sendAIQuery=async()=>{
+ if(waiting||!state.currentScan)return syncAdvisor();
+ waiting=true;syncAdvisor();
+ try{await send()}finally{waiting=false;syncAdvisor();reply.scrollTop=reply.scrollHeight}
+};
 const out=v30Out;
 window.v30Out=value=>{
  $('relations')?.remove();out(value);

@@ -722,21 +722,16 @@ async function bulkVerify(emails) {
 
 function aiAdvisor(query, scan) {
   const s=scan||{}, issues=s.issues||[], top=issues.filter(x=>x.severity==='CRITICAL').concat(issues.filter(x=>x.severity==='WARNING'));
-  const lines=[
-    'EMAILGUARD LOCAL GROUNDED ADVISOR',
-    '',
-    `Question: ${query}`,
-    `Observed: ${s.summary?.linksFound??0} clickable links | ${s.summary?.urlReferencesFound??0} URL references | ${s.summary?.trackingUrlsFound??0} tracking URLs | ${s.summary?.pixelsFound??0} open-pixel candidates | ${s.summary?.unsubscribeFound??0} unsubscribe mechanisms.`,
-    `Evidence status: ${s.health?.status??'NOT_TESTED'} (no numeric deliverability score is claimed)`,
-    '',
-    'ROOT CAUSE / FINDINGS'
-  ];
-  if(!top.length) lines.push('- No critical/warning finding was recorded. Do not infer a failure from the presence of a tracking URL, image, redirect, or unsubscribe link.');
-  else for(const x of top) lines.push(`- [${x.severity}] ${x.title}`);
-  lines.push('', 'PRIORITY ORDER');
-  if(top.length) top.slice(0,5).forEach((x,i)=>lines.push(`${i+1}. ${x.title}`));
-  else lines.push('1. Validate mailbox placement/event telemetry separately if click/open reporting is still missing.');
-  lines.push('', 'EVIDENCE RULE: This local advisor only summarizes evidence already present in the scan. Google Search grounding is not claimed unless an external provider is actually configured.');
+  const lines=[],auth=s.authentication||{},metrics=s.summary||{};
+  if(/spf|dkim|dmarc|authenticat/i.test(query)){
+    lines.push('Reported authentication',...['spf','dkim','dmarc'].map(k=>k.toUpperCase()+' · '+(auth[k]||'Not reported')),'Check the receiver and signing domains in the original headers.','');
+  }
+  if(/track|click|pixel|link|parameter/i.test(query)){
+    lines.push('Tracking evidence', 'Clickable links · '+(metrics.linksFound??'Unknown'),'Tracking URLs · '+(metrics.trackingUrlsFound??'Unknown'),'Pixel candidates · '+(metrics.pixelsFound??'Unknown'),'Parameters · '+(s.tracking?.parameterComparison?.status||'Not tested'),'These are message elements. Actual opens and clicks require event logs.','');
+  }
+  lines.push('Priority findings',...top.slice(0,10).map((x,i)=>(i+1)+'. '+x.title+' · '+x.severity+(x.recommendation?'\n'+x.recommendation:'')));
+  if(!top.length)lines.push('No warning or critical finding recorded. Inbox placement is still unverified.');
+  if(top.length>10)lines.push('See Issues center for the remaining findings.');
   return lines.join('\n');
 }
 
