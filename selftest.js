@@ -51,6 +51,7 @@ async function main(){
   const wrongAdmin=await request('POST','/api/auth/admin-login',{email:'someone-else@example.test',password:'SelfTest_Admin_Only_482!'});add('administrator password is restricted to allowlisted email',wrongAdmin.status===401);
   const adminRoute=await request('GET','/api/admin/whoami');add('admin-only route accepts configured administrator',adminRoute.status===200&&adminRoute.json?.role==='admin',JSON.stringify(adminRoute.json));
   const dash=await request('GET','/dashboard.html');add('GET /dashboard.html for authenticated user',dash.status===200&&/EMAIL CAMPAIGN FORENSICS DASHBOARD/i.test(dash.body)&&/V31\.2030\.6/.test(dash.body),`HTTP ${dash.status}; dashboard=${/EMAIL CAMPAIGN FORENSICS DASHBOARD/i.test(dash.body)}; version=${/V31\.2030\.6/.test(dash.body)}`);
+  add('authenticated dashboard community links',dash.body.includes('id="community-nav"')&&['#readme','/blob/main/CONTRIBUTING.md','/blob/main/LICENSE','/blob/main/SECURITY.md'].every(suffix=>dash.body.includes('https://github.com/chintha131/emailguard-community'+suffix)));
   add('canonical dashboard asset',fs.existsSync(path.join(ROOT,'dashboard.html')));
   add('legacy numeric score removed',!/>\s*SCORE\s*</i.test(dash.body)&&!/\/\s*100/.test(dash.body));
   add('score mode control removed',!/SCORE MODE|set-score|aria-label="Score mode"/i.test(dash.body));

@@ -20,7 +20,7 @@ window.switchTab=t=>{
  orig(t);crumb.textContent=titles[t];body.classList.remove('open');scrollTo(0,0);
  if(t==='history')refreshForensicsDashboard();
 };
-const buttons=[...nav.children],badge=$('nav-issue-badge');
+const buttons=[...nav.children],badge=$('nav-issue-badge'),community=$('community-nav');
 nav.replaceChildren();body.prepend(nav);
 const mobile=()=>innerWidth<=950;
 const toggle=()=>{if(mobile())body.classList.toggle('open');else pref('mini',body.classList.toggle('mini')?'1':'0')};
@@ -43,13 +43,18 @@ group('Reports',btn('Export center',()=>switchTab('history'),'chart-bar'),btn('A
 const profile=make('dialog','panel-border','<h2>User profile</h2><p>'+esc(user.email)+' · '+esc(user.role)+'</p><p>Signed in on this browser</p>');body.append(profile);
 profile.append(bar(btn('Settings',()=>{profile.close();openSettings()}),btn('Sign out',logoutDemo),btn('Close',()=>profile.close())));
 group('Administration',btn('Providers',()=>result(v30Providers),'globe'),old(7,'Self test','flask-conical'),old(9,'Settings','settings'),btn('User profile',()=>profile.showModal(),'user'),old(10,'Logout','log-out'));
+// Reuse the actual anchors so the sidebar, keyboard search and static fallback all share the same destinations.
+community.open=pref('groupCommunity & docs')!=='0';
+community.ontoggle=()=>pref('groupCommunity & docs',community.open?'1':'0');
+for(const [i,link] of [...community.querySelectorAll('a')].entries())link.insertAdjacentHTML('afterbegin',icon(['mail','users','shield-check','shield-check'][i]));
+nav.append(community);
 const closeNav=btn('×',()=>body.classList.remove('open'));closeNav.className='close-nav';closeNav.setAttribute('aria-label','Close navigation');nav.append(closeNav);
-nav.addEventListener('click',e=>{if(e.target.closest('details button'))body.classList.remove('open')});
+nav.addEventListener('click',e=>{if(e.target.closest('details button, details a'))body.classList.remove('open')});
 const shade=make('div','shade');shade.onclick=()=>body.classList.remove('open');body.append(shade);
-const search=make('input');search.placeholder='Search tools or reports…';search.setAttribute('list','routes');
-const dl=make('datalist');dl.id='routes';const links=all('nav details button');for(const b of links)dl.append(new Option(b.title,b.title));
+const search=make('input');search.placeholder='Search tools, reports or docs…';search.setAttribute('list','routes');
+const dl=make('datalist');dl.id='routes';const links=all('nav details button, nav details a');for(const b of links)dl.append(new Option(b.title,b.title));
 function find(){let b=links.find(b=>b.title.toLowerCase()===search.value.trim().toLowerCase());if(b)b.click();else{switchTab('history');$('histQuery').value=search.value;renderHistory()}search.value=''}
-search.onkeydown=e=>{if(e.key==='Enter')find()};search.oninput=()=>{if(links.some(b=>b.title===search.value))find()};
+search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}};search.oninput=()=>{if(links.some(b=>b.tagName==='BUTTON'&&b.title===search.value))find()};
 const sq=(s,f,k)=>{const b=btn(s,f,k);b.className='square';b.setAttribute('aria-label',s);return b};
 header.replaceChildren(sq('Toggle navigation',toggle,'menu'),crumb,search,dl,q('[data-backend-health]'),$('clock'),sq('Issue notifications',()=>switchTab('issues'),'bell'),sq('Change theme',()=>theme(body.classList.contains('light')?'dark':'light'),'sun'),sq('Profile',()=>profile.showModal(),'user'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')body.classList.remove('open');if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();search.focus()}});

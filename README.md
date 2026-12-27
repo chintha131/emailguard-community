@@ -1,8 +1,12 @@
-See [SETUP.md](SETUP.md) for this dashboard build, backup and deployment notes.
-
 # EmailGuard Community
 
-[**Try the interactive demo**](https://chintha131.github.io/emailguard-community/) · [Report a problem](https://github.com/chintha131/emailguard-community/issues/new/choose)
+[![EmailGuard checks](https://github.com/chintha131/emailguard-community/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/chintha131/emailguard-community/actions/workflows/check.yml)
+
+[**Try the interactive demo**](https://chintha131.github.io/emailguard-community/) · [Install](docs/INSTALL.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Security](SECURITY.md) · [Report a problem](https://github.com/chintha131/emailguard-community/issues/new/choose)
+
+**Two ways to use EmailGuard:** the public Pages demo is a no-login lab with synthetic email headers and opt-in DNS queries; the Node.js dashboard is a separate authenticated workspace for authorized investigations. The demo does not connect to your inbox. The local application has optional integrations and does not create or send campaigns.
+
+See [SETUP.md](SETUP.md) for dashboard build, backup and deployment notes and [QA.md](QA.md) for previous test coverage and limitations.
 
 [Compare one or two public domains](https://chintha131.github.io/emailguard-community/#dns) for MX, SPF and DMARC records. Clicking Check DNS sends the queried names to Google Public DNS. Results show record presence at the queried names only. They do not verify a message, inherited policy or inbox placement.
 
@@ -26,11 +30,11 @@ If the examples helped you diagnose a problem, consider starring the repository 
 
 ## First investigation
 
-Use Node.js 24 and npm. The server uses built-in modules. Run these commands in the folder containing package.json.
+Use Node.js 24 and npm. Clone or download the repository, then run these commands in the folder containing package.json. Node 24 is the tested baseline for local SQLite; optional PostgreSQL needs the installed dependency.
 
 ```sh
-npm run check
-npm run self-test
+npm ci --ignore-scripts
+npm test
 npm start
 ```
 
@@ -79,4 +83,8 @@ Use Node 24 and `npm ci --ignore-scripts`. History is scoped to the authenticate
 
 Batch verification accepts 500 unique entries. Pause takes effect after the current group of up to eight. Stop cancels the browser request, while server DNS checks already started may finish. Retry targets temporary DNS or request failures. No MX, null MX and transient errors are distinct. Mailbox existence is not inferred. Export Excel XML or CSV, and download UTC daily totals for retained reports. AI Labs uses local rules and canvas rendering. No sending, external AI, background scheduler or provider account access is enabled.
 
-Run `node tests/workspace.cjs` and `node tests/hosted.cjs` for additional checks.
+## Verification
+
+`npm test` runs syntax, server self-test, synthetic header and DNS fixtures, account-workspace isolation, mocked OTP, hosted-mode access checks, and repository navigation regression checks. These tests use disposable fixtures and do not establish live OTP delivery, production storage durability, browser layout at every width, or real-world mail delivery. CI and GitHub Pages results also do not prove a live hosted dashboard works.
+
+Open [GitHub Actions](https://github.com/chintha131/emailguard-community/actions) for current checks, [issues](https://github.com/chintha131/emailguard-community/issues) for current work, and [releases](https://github.com/chintha131/emailguard-community/releases) for tagged downloads. The release may be older than main; use the desired commit for reproducible builds. No adoption statistics are inferred from these links.
