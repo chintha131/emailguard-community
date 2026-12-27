@@ -751,7 +751,7 @@ async function v31RecordWarmup(){
 }
 async function v31LoadWarmup(){const r=await fetch('/api/warmup/monitor',{headers:{'Accept':'application/json'}});const d=await r.json();document.getElementById('v31-warmup-result').textContent=JSON.stringify(d.ok?d.data:d,null,2)}
 </script>
-<script defer src="/icons.js"></script><script defer src="/assets/read-excel-file.min.js"></script><script defer src="/studio.js"></script><script src="./client.js?v=nocturne2" defer></script>
+<script defer src="/csv-import.js"></script><script defer src="/icons.js"></script><script defer src="/assets/read-excel-file.min.js"></script><script defer src="/studio.js"></script><script src="./client.js?v=nocturne2" defer></script>
 </body>
 </html>
 
