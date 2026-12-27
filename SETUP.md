@@ -30,24 +30,16 @@ Push the reviewed files to your own repo without .env, accounts, reports or depe
 
 ## Reproduce checks
 
-Use a clean test directory without a personal .env. Node commands run from the project root.
+Run the supported automated test suite from the repository root in a clean environment without a personal `.env`:
 
-```text
-npm run check
-node selftest.js
-node tests/hosted.cjs
-node tests/workspace.cjs
-node tests/demo.cjs
-node tests/dns.cjs
-python -m pip install playwright openpyxl
-python -m playwright install chromium
-python qa/browser.py
-python qa/extended.py
-python qa/inputs.py
-python qa/actions.py
+```sh
+npm ci --ignore-scripts
+npm test
 ```
 
-The Python suites use ports 18855, 18857, 18859 and 18861 and temporary user stores. They overwrite QA screenshots and test logs. Set CHROME to a compatible executable path only if overriding the installed test browser. The network interruption tests deliberately abort one request per viewport. See QA.md for coverage and limits.
+`npm test` executes the active syntax checks, Node self-tests, sample/DNS fixtures, workspace isolation, mocked OTP and hosted-mode checks, as well as repository regressions. On PR #4 it also includes CSV import parsing and dashboard quick-start regression checks.
+
+Older QA notes mention Python browser suites under `qa/`, but those scripts are **not present in the current repository**. Do not run those historical commands or claim full browser verification based on them. Real user interactions, responsive layouts, live email delivery and production storage behavior need separate staging/browser tests.
 
 ## Frosted Aura and verified email access
 

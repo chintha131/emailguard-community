@@ -67,6 +67,25 @@ const shell=q('.forensics-shell'),metrics=$('forensics-metrics'),head=q('.forens
 head.children[0].innerHTML='<small>WORKSPACE / OVERVIEW</small><h1>Campaign overview</h1>';
 const range=make('div','row','<select id="days" aria-label="History range"><option value="0">All retained scans</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>');
 range.append(btn('Refresh',refreshForensicsDashboard,'activity'),btn('Scan email',()=>switchTab('scanner'),'scan-line'),btn('Bulk verify',()=>switchTab('bulk'),'users'));head.after(range);
+
+// First-run workspace panel: actions open real existing tools rather than
+// placeholder pages. Scan results remain evidence-based and never synthetic.
+const startPanel=make('section','eg-start-panel','<div class="eg-start-title"><span class="eg-eyebrow">GET STARTED</span><h2>Investigate a real email</h2><p>Paste message source or use the bundled sample to learn the workflow. Inbox placement and engagement metrics require provider evidence; an empty dashboard is not a delivery failure.</p></div>');
+const startActions=make('div','eg-start-actions');
+const startButton=(label,description,fn,ic)=>{
+ const b=btn(label,fn,ic);b.classList.add('eg-start-action');
+ b.append(make('small','',esc(description)));
+ startActions.append(b);
+};
+startButton('Scan an email','Open message-source scanner',()=>window.switchTab('scanner'),'scan-line');
+startButton('Try the sample','Load bundled sample EML',()=>{window.switchTab('scanner');window.loadSampleEML()},'mail');
+startButton('Import email list','CSV / TSV / Excel · up to 500',()=>{window.switchTab('bulk');upload?.focus()},'users');
+startButton('View reports','Review retained scan evidence',()=>window.switchTab('history'),'history');
+startPanel.append(startActions);
+const startNote=make('p','eg-start-note','No reports yet? Run your first scan. EmailGuard does not send emails or log in to Gmail.');
+startPanel.append(startNote);
+range.after(startPanel);
+
 $('days').onchange=refreshForensicsDashboard;
 const charts=make('div','charts','<article><h2>Campaign activity</h2><small>Select a date to view scans</small><div id="bars"></div></article><article><h2>Issue severity</h2><div id="severity"></div></article>');
 metrics.after(charts);charts.after(q('.forensics-lower-grid'));
@@ -79,6 +98,7 @@ window.chartUpdate=async d=>{
  try{
  const data=await getApi('/api/history');if(rev!==revision)return;
  meta.textContent='Updated '+dateLabel(new Date());scans=data.items.reverse().filter(x=>!+$('days').value||Date.parse(x.generatedAt)>=Date.now()-$('days').value*86400000);
+ startPanel.classList.toggle('has-scans',scans.length>0);startNote.textContent=scans.length?scans.length+' retained scan(s) in the selected date range. Use History to review or export evidence.':'No scans in the selected date range. Start with a real message or load the bundled sample.';
  const counts={},levels={};for(const x of scans){const day=dateLabel(x.generatedAt).slice(0,10);counts[day]=(counts[day]||0)+1;for(const a of x.issues){const k=a.severity||'Info';levels[k]=(levels[k]||0)+1}}
  const list=(obj,empty)=>Object.entries(obj).slice(0,7).map(([k,n])=>`<button class="meter" data-key="${esc(k.toUpperCase())}" title="View matching records"><span>${esc(k)}</span><progress max="${Math.max(...Object.values(obj))}" value="${n}"></progress><b>${n}</b></button>`).join('')||'<p class="empty">'+empty+'</p>';
  $('bars').innerHTML=list(counts,'Run a scan to see activity here.');$('severity').innerHTML=list(levels,'No findings in this range.');renderHistory();renderFindings();window.syncAdvisor?.(data.items)
@@ -149,9 +169,8 @@ input.oninput=count;count();
 upload.onchange=async()=>{try{
  const file=upload.files[0];if(!file)return;if(file.size>2e6)throw Error('Use files under 2 MB');
  let rows;if(/\.xlsx$/i.test(file.name)){const data=await readXlsxFile(file);rows=data[0]?.data||data}
- else rows=(await file.text()).split(/\r?\n/).map(x=>x.split(/[,;\t]/).map(v=>v.trim().replace(/^"|"$/g,'')));
- const col=rows[0]?.findIndex(x=>/^e-?mail( address)?$/i.test(x))??-1;
- input.value=(col>=0?rows.slice(1).map(x=>x[col]):rows.flat()).filter(Boolean).join('\n');count()
+ else rows=window.EmailGuardCsv.parseDelimited(await file.text());
+ input.value=window.EmailGuardCsv.extractEmails(rows).join('\n');count()
  }catch(e){notify(e.message,false)}finally{upload.value=''}};
 const batchBox=make('section','panel-border','<h2>Verification results</h2>');
 const cols=['email','syntax','mx','provider','mailbox','status'];

@@ -980,7 +980,7 @@ async function route(req,res) {
   if(req.method==='GET' && (url.pathname==='/' || !url.pathname.startsWith('/api/'))) {
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
     const publicRel=rel.replace(/^public\//,'');
-    const publicFiles=new Set(['index.html','login.html','dashboard.html','issue-center.html','client.js','ui-fallback.css','icons.js','studio.js','studio.css','assets/read-excel-file.min.js','assets/inter-latin-600-normal.woff2','assets/inter-latin-400-normal.woff2']);
+    const publicFiles=new Set(['index.html','login.html','dashboard.html','issue-center.html','client.js','csv-import.js','ui-fallback.css','icons.js','studio.js','studio.css','assets/read-excel-file.min.js','assets/inter-latin-600-normal.woff2','assets/inter-latin-400-normal.woff2']);
     if(!publicFiles.has(publicRel))return json(res,404,{error:'Not found',path:url.pathname});
     if(publicRel!==rel){res.writeHead(302,{Location:'/'+publicRel});return res.end()}
     const file=path.join(ROOT,publicRel);

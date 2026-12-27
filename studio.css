@@ -148,3 +148,20 @@ body.light .panel-border{box-shadow:0 3px 12px #1c2d5508}
 #community-nav a{display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 13px;border-radius:9px;color:var(--sub);font-size:14px;text-decoration:none;line-height:1.35}
 #community-nav a:hover,#community-nav a:focus-visible{background:var(--active);color:var(--text)}
 @media(min-width:951px){.mini #community-nav a{justify-content:center;padding-inline:0}}
+
+
+/* Guided first-run dashboard (real navigation, no mock metrics). */
+.eg-start-panel{display:grid;grid-template-columns:minmax(220px,1fr) minmax(300px,2fr);gap:24px;align-items:center;padding:24px;border-radius:16px;border:1px solid var(--line);background:var(--card);box-shadow:0 8px 24px #0000000d;margin:10px 0}
+.eg-eyebrow{display:block;font-size:11px;letter-spacing:.13em;font-weight:700;color:var(--accent);margin-bottom:6px}
+.eg-start-title h2{font-size:22px;line-height:1.2;margin:0 0 10px}
+.eg-start-title p,.eg-start-note{color:var(--sub);font-size:13px;line-height:1.6}
+.eg-start-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+button.eg-start-action{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:13px 15px;min-height:88px;border:1px solid var(--line);background:var(--bg);color:var(--text);gap:4px}
+button.eg-start-action svg{color:var(--accent)}
+button.eg-start-action small{font-size:12px;font-weight:400;color:var(--sub)}
+button.eg-start-action:hover{border-color:var(--accent);background:var(--active)}
+.eg-start-note{grid-column:1/-1;margin:0}
+.eg-start-panel.has-scans{padding:16px 20px;grid-template-columns:1fr 2fr}
+.eg-start-panel.has-scans .eg-start-title h2{font-size:18px}
+@media(max-width:950px){.eg-start-panel,.eg-start-panel.has-scans{grid-template-columns:1fr;gap:14px}}
+@media(max-width:520px){.eg-start-actions{grid-template-columns:1fr}button.eg-start-action{min-height:65px}}
