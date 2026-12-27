@@ -2,35 +2,43 @@
 
 [![EmailGuard checks](https://github.com/chintha131/emailguard-community/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/chintha131/emailguard-community/actions/workflows/check.yml)
 
-[**Try the interactive demo**](https://chintha131.github.io/emailguard-community/) · [Install](docs/INSTALL.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE) · [Security](SECURITY.md) · [Report a problem](https://github.com/chintha131/emailguard-community/issues/new/choose)
+**Explore email authentication evidence with a public educational lab or an authenticated Node.js dashboard.**
 
-**Two ways to use EmailGuard:** the public Pages demo is a no-login lab with synthetic email headers and opt-in DNS queries; the Node.js dashboard is a separate authenticated workspace for authorized investigations. The demo does not connect to your inbox. The local application has optional integrations and does not create or send campaigns.
+[**Try the public demo**](https://chintha131.github.io/emailguard-community/) · [**Open the hosted dashboard**](https://emailguard-community.onrender.com/login.html) · [Install locally](docs/INSTALL.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
-See [SETUP.md](SETUP.md) for dashboard build, backup and deployment notes and [QA.md](QA.md) for previous test coverage and limitations.
+![EmailGuard Community: public educational lab versus authenticated dashboard](docs/workflow.svg)
 
-[Compare one or two public domains](https://chintha131.github.io/emailguard-community/#dns) for MX, SPF and DMARC records. Clicking Check DNS sends the queried names to Google Public DNS. Results show record presence at the queried names only. They do not verify a message, inherited policy or inbox placement.
+> **Two separate experiences.** The GitHub Pages demo uses synthetic headers and optional DNS lookups; it does not access a mailbox. The Node.js dashboard requires authorization and is intended for investigations of messages and domains you have permission to analyze. Neither experience sends campaigns, signs in to Gmail on your behalf, or establishes inbox placement.
 
-Start with **Forwarded mail**. Compare the relay and final receiver to see why SPF can fail while DMARC passes. The demo reads bundled synthetic headers in your browser. Download a sample to explore it in the local app.
+## Choose your workflow
 
-Review the evidence behind a delivery issue before changing a campaign. EmailGuard brings message headers, sender authentication, domain records and link checks into a local dashboard. It cannot determine why a recipient did not open a message.
+| | Public Pages demo | Node.js investigation dashboard |
+| --- | --- | --- |
+| Open | [Interactive demo](https://chintha131.github.io/emailguard-community/) | [Hosted sign-in](https://emailguard-community.onrender.com/login.html) or [local install](docs/INSTALL.md) |
+| Account required | No | Yes |
+| Inputs | Bundled synthetic headers; optional public-domain DNS | Authorized raw message source, domains and batch email lists |
+| Outputs | Authentication explanations and a downloadable sample | Evidence-backed findings, investigation history and exports |
+| Persistence | Demo state in the browser | Depends on configured backend; see [storage limits](#storage-and-operational-limits) |
+| Important limit | No live mailbox access | Opens/clicks and inbox placement cannot be inferred from headers or DNS |
 
-[Install](docs/INSTALL.md) · [Example email](examples/sample.eml) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+## Try an investigation
 
-## Try a case or contribute
+**Public demo — no setup required.** Start with [Forwarded mail](https://chintha131.github.io/emailguard-community/#forwarded): inspect the reported relay and final receiver and compare SPF with DKIM/DMARC. Or try [Sender mismatch](https://chintha131.github.io/emailguard-community/#mismatch) and [Missing evidence](https://chintha131.github.io/emailguard-community/#missing). These are synthetic receiver-header examples, not live verification of signatures.
 
-| Question | Open a sample |
-| --- | --- |
-| Can SPF and DKIM pass while DMARC fails? | [Sender mismatch](https://chintha131.github.io/emailguard-community/#mismatch) |
-| Why did SPF change after forwarding? | [Forwarded mail](https://chintha131.github.io/emailguard-community/#forwarded) |
-| What if the receiver omitted a result? | [Missing evidence](https://chintha131.github.io/emailguard-community/#missing) |
+To check public records, open [DNS comparison](https://chintha131.github.io/emailguard-community/#dns). The **Check DNS** action sends queried names to Google Public DNS. MX, SPF and DMARC presence is not proof that a particular email authenticated or reached the inbox.
 
-[Share feedback](https://github.com/chintha131/emailguard-community/issues/new?template=feedback.md) · [Good first issues](https://github.com/chintha131/emailguard-community/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [Help wanted](https://github.com/chintha131/emailguard-community/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
+**Dashboard — authorized investigations.** Open the [hosted sign-in](https://emailguard-community.onrender.com/login.html) or run locally using the commands below. After logging in:
 
-If the examples helped you diagnose a problem, consider starring the repository or sharing a case link with a teammate. Please keep customer messages private.
+1. Open **Email scanner**, use **Load sample** or paste an authorized raw `.eml` message, and run a scan.
+2. Review reported SPF/DKIM/DMARC claims, domain evidence, link diagnostics and findings. Interpret the evidence as receiver-reported unless independently verified.
+3. Use **Scan history** to review retained reports, or **Bulk** to import email addresses for syntax/MX diagnostics. Bulk checks do **not** establish mailbox existence.
+4. Use **AI Labs** for local rules-based analysis of a selected report; it is not an external AI agent.
 
-## First investigation
+The guided dashboard quick-start and improved CSV handling are proposed in [PR #4](https://github.com/chintha131/emailguard-community/pull/4). Until that PR is merged and deployed, these additions are **not** present on the hosted service.
 
-Use Node.js 24 and npm. Clone or download the repository, then run these commands in the folder containing package.json. Node 24 is the tested baseline for local SQLite; optional PostgreSQL needs the installed dependency.
+## Run locally
+
+Use **Node.js 24**, npm and a current browser. Clone or download the repository and run these commands **from the folder containing `package.json`**, one command at a time:
 
 ```sh
 npm ci --ignore-scripts
@@ -38,53 +46,53 @@ npm test
 npm start
 ```
 
-Open [local sign-in](http://127.0.0.1:8787/login.html) and register a local user. Open the dashboard, paste the complete example email into the raw email input and run the scan. The synthetic header reports an SPF pass and no DKIM signature. The reserved domain has no production DNS records. Compare the header claim with what the tool can independently establish.
+Open [http://127.0.0.1:8787/login.html](http://127.0.0.1:8787/login.html) and create a local account. Windows users can use `npm.cmd` if PowerShell blocks `npm.ps1`. Detailed instructions are in [INSTALL.md](docs/INSTALL.md) and [SETUP.md](SETUP.md); authentication choices are described in [AUTH_SETUP.md](AUTH_SETUP.md).
 
-Use only messages and domains you have permission to investigate. Diagnostics can contact DNS resolvers, web servers and third-party services. The interface loads some assets from public CDNs. Use redacted data.
+Use only authorized inputs. Network diagnostics may contact DNS resolvers, domain servers or other providers. Keep private emails, credentials and report exports out of GitHub.
 
-## How it works
+## Architecture
 
 ```mermaid
 flowchart TD
-  A[Browser dashboard] --> B[Loopback Node.js server]
-  B --> C[Session and role checks]
-  C --> D[Local account file]
-  C --> E[Message analysis]
-  C --> F[DNS and network checks]
-  E --> G[Findings and issue review]
-  F --> G
+    A[Public Pages demo] --> B[Bundled synthetic headers]
+    A --> C[Optional public DNS query]
+    D[Signed-in dashboard] --> E[Node.js API]
+    E --> F[Session and workspace checks]
+    F --> G[Message and domain analysis]
+    G --> H[Findings and reports]
+    H --> I[Configured history storage]
 ```
 
-The landing page, sign-in, dashboard and issue center share one server. Sessions end on restart. Google and Twilio sign-in are optional. See [authentication setup](AUTH_SETUP.md).
+The public demo is static; the landing page, login, full dashboard and issue center run through the Node.js server. Optional Google/Twilio sign-in configuration does not mean that the app accesses Gmail inboxes. Sessions and some operational state are temporary.
 
-## Maintenance
+## Screenshots and illustrations
 
-The community edition starts from application version 31.2030.6. See the [changelog](CHANGELOG.md). The npm private flag prevents accidental registry publication. Original project code is available under the [MIT license](LICENSE). External services and third-party assets retain their own terms.
+The architecture graphic above is an **illustration**, not a screenshot or a working interface. The images below are **historical, non-interactive reference captures**, retained for visual context. They do not necessarily match the current hosted release or proposed PR changes.
 
-## Offline previews
+| Landing page reference | Original empty-dashboard reference |
+| --- | --- |
+| ![Historical landing page capture](docs/index.webp) | ![Historical empty dashboard capture](docs/dashboard.webp) |
 
-These static previews use local styles with scripts disabled and no customer data.
+**To click real dashboard buttons**, use the [Node.js dashboard](https://emailguard-community.onrender.com/login.html) after signing in. The images in this README cannot be operated.
 
-![Landing page](docs/index.webp)
+## Authentication evidence and scope
 
-![Empty investigation dashboard](docs/dashboard.webp)
+The [Forwarded mail example](https://chintha131.github.io/emailguard-community/#forwarded) can export a limited JSON interpretation of reported header evidence. In the authenticated dashboard, `POST /api/campaign/scan` includes the analysis at `data.authentication.insights` when a `rawEmail` is supplied.
 
-## Authentication evidence JSON
+The parser reports fields such as From domain, hop claims, DKIM domain comparisons, ARC information, and possible forwarding hints. **It does not validate DKIM or ARC cryptographically, establish receiver trust, compute relaxed DMARC alignment, or prove inbox placement.** Do not treat its phishing hints as authorization to permit mail.
 
-Try [Forwarded mail](https://chintha131.github.io/emailguard-community/#forwarded), expand the headers and select **Export JSON**. In the local dashboard run a campaign scan and expand **Reported delivery path** below the raw email input. The authenticated POST endpoint `/api/campaign/scan` returns the same schema under `data.authentication.insights` for the supplied `rawEmail`. Keep the docs folder with the server.
+## Storage and operational limits
 
-Schema version 1 includes the From domain, reported hops in header order (newest assumed first), strict DKIM domain comparisons, ARC history and seal claims, a forwarding hint and risk explanations. Domain names may be sensitive. Review exports before sharing. Raw mail and message bodies are excluded from this export.
+- **History:** the newest 50 scan reports are retained per account where persistent storage is configured. Reports and preferences may be stored in local SQLite on supported Node 24 installations or in configured PostgreSQL.
+- **Hosted storage:** on Render, without PostgreSQL, in-memory reports are lost when the service restarts. Set `EMAILGUARD_DATABASE_URL` to a private PostgreSQL connection and protect it as a secret before depending on retention. See [SETUP.md](SETUP.md).
+- **Temporary state:** audit events, warmup observations and sessions are held in memory. Browser restore tracks a selected scan ID, not an archived message.
+- **Bulk:** up to 500 entries. Pause takes effect after the current group (up to eight); stopping the browser request does not necessarily stop DNS lookups already started by the server. Retry is for temporary failures.
+- **AI and delivery:** AI Labs uses local rules. The project does not send mail, schedule campaigns, connect to provider accounts or measure real recipient opens/clicks. Mailbox existence is not inferred.
 
-This is a limited header parser. It does not establish receiver trust, calculate relaxed alignment, validate signatures or verify ARC chains. The synthetic ARC example illustrates reported results only. A change from SPF pass to fail across different servers with exact aligned DKIM passes suggests possible forwarding. Never use this hint alone to reduce phishing penalties or allow mail.
+## Verify and contribute
 
-### Dashboard storage and limits
+`npm test` runs syntax checks, server self-tests, synthetic mail/DNS fixtures, workspace and mocked OTP checks, hosted-mode checks, and repository regressions. On PR #4 it also tests CSV imports and dashboard quick-start wiring. Passing CI does **not** mean every live UI button, real email delivery, production OTP or Render persistence has been independently verified.
 
-Use Node 24 and `npm ci --ignore-scripts`. History is scoped to the authenticated account. On Node 24 local installs, SQLite stores reports and saved preferences beside the account store. Render without PostgreSQL and memory mode clear server reports on restart. For persistent storage set EMAILGUARD_DATABASE_URL in the server environment to a private PostgreSQL connection string and install dependencies before starting. The app creates eg_history and retains the most recent 50 scan reports per account. Reports may contain sensitive email content. Use only an authorized database, limit access and use encrypted connections across networks. Run one server instance. Audit events, warmup observations and sessions remain in memory. Browser restore stores only a selected scan ID.
+[GitHub Actions](https://github.com/chintha131/emailguard-community/actions) · [Issues](https://github.com/chintha131/emailguard-community/issues) · [Contributing guide](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Security policy](SECURITY.md) · [Releases](https://github.com/chintha131/emailguard-community/releases)
 
-Batch verification accepts 500 unique entries. Pause takes effect after the current group of up to eight. Stop cancels the browser request, while server DNS checks already started may finish. Retry targets temporary DNS or request failures. No MX, null MX and transient errors are distinct. Mailbox existence is not inferred. Export Excel XML or CSV, and download UTC daily totals for retained reports. AI Labs uses local rules and canvas rendering. No sending, external AI, background scheduler or provider account access is enabled.
-
-## Verification
-
-`npm test` runs syntax, server self-test, synthetic header and DNS fixtures, account-workspace isolation, mocked OTP, hosted-mode access checks, and repository navigation regression checks. These tests use disposable fixtures and do not establish live OTP delivery, production storage durability, browser layout at every width, or real-world mail delivery. CI and GitHub Pages results also do not prove a live hosted dashboard works.
-
-Open [GitHub Actions](https://github.com/chintha131/emailguard-community/actions) for current checks, [issues](https://github.com/chintha131/emailguard-community/issues) for current work, and [releases](https://github.com/chintha131/emailguard-community/releases) for tagged downloads. The release may be older than main; use the desired commit for reproducible builds. No adoption statistics are inferred from these links.
+This repository is released under the [MIT license](LICENSE); third-party assets and services retain their own terms. See [CHANGELOG.md](CHANGELOG.md) for release history. Share feedback and reproducible issues without customer messages or secrets.
