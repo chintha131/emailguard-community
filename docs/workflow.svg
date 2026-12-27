@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="390" viewBox="0 0 1120 390" role="img" aria-labelledby="title desc">
+<title id="title">EmailGuard Community: two distinct ways to investigate email</title>
+<desc id="desc">GitHub Pages offers a public synthetic header demonstration and opt-in public DNS lookup. The Node.js dashboard provides an authenticated workspace for authorized scans, findings, and reports. Neither path automatically sends email or proves inbox placement.</desc>
+<rect width="1120" height="390" rx="24" fill="#0b1224"/>
+<rect x="28" y="26" width="1064" height="338" rx="18" fill="#111c33" stroke="#344662" stroke-width="2"/>
+<path d="M74 78 L98 65 L122 78 L122 103 Q112 123 98 130 Q84 123 74 103 Z" fill="#6366f1"/>
+<path d="M84 88 L98 100 L112 88" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="145" y="98" font-family="Arial,sans-serif" font-size="31" font-weight="700" fill="#f5f7ff">EmailGuard Community</text>
+<text x="146" y="122" font-family="Arial,sans-serif" font-size="15" fill="#a4b6d5">Understand email authentication with evidence, not guesses.</text>
+<rect x="64" y="158" width="472" height="150" rx="14" fill="#1c2a44" stroke="#485b79"/>
+<rect x="584" y="158" width="472" height="150" rx="14" fill="#1c2a44" stroke="#485b79"/>
+<rect x="83" y="177" width="122" height="24" rx="12" fill="#284a65"/>
+<text x="144" y="194" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#b0edff" text-anchor="middle">PUBLIC DEMO</text>
+<rect x="603" y="177" width="162" height="24" rx="12" fill="#39356c"/>
+<text x="684" y="194" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#dad6ff" text-anchor="middle">AUTHENTICATED</text>
+<text x="84" y="233" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#f5f7ff">GitHub Pages lab</text>
+<text x="84" y="260" font-family="Arial,sans-serif" font-size="16" fill="#c6d3e8">Synthetic headers and opt-in public DNS</text>
+<text x="84" y="283" font-family="Arial,sans-serif" font-size="15" fill="#91a6c6">No login or inbox connection</text>
+<text x="605" y="233" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#f5f7ff">Node.js dashboard</text>
+<text x="605" y="260" font-family="Arial,sans-serif" font-size="16" fill="#c6d3e8">Authorized scans, findings and reports</text>
+<text x="605" y="283" font-family="Arial,sans-serif" font-size="15" fill="#91a6c6">Sign-in and storage configuration required</text>
+<text x="560" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" fill="#a4b6d5">Neither mode sends campaigns or verifies recipient inbox placement.</text>
+</svg>
