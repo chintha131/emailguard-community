@@ -149,9 +149,8 @@ input.oninput=count;count();
 upload.onchange=async()=>{try{
  const file=upload.files[0];if(!file)return;if(file.size>2e6)throw Error('Use files under 2 MB');
  let rows;if(/\.xlsx$/i.test(file.name)){const data=await readXlsxFile(file);rows=data[0]?.data||data}
- else rows=(await file.text()).split(/\r?\n/).map(x=>x.split(/[,;\t]/).map(v=>v.trim().replace(/^"|"$/g,'')));
- const col=rows[0]?.findIndex(x=>/^e-?mail( address)?$/i.test(x))??-1;
- input.value=(col>=0?rows.slice(1).map(x=>x[col]):rows.flat()).filter(Boolean).join('\n');count()
+ else rows=window.EmailGuardCsv.parseDelimited(await file.text());
+ input.value=window.EmailGuardCsv.extractEmails(rows).join('\n');count()
  }catch(e){notify(e.message,false)}finally{upload.value=''}};
 const batchBox=make('section','panel-border','<h2>Verification results</h2>');
 const cols=['email','syntax','mx','provider','mailbox','status'];
