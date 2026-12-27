@@ -4,7 +4,14 @@
 
 Start with a reproducible issue. Include the Node version, OS, expected finding, actual finding and a synthetic example. For security concerns use SECURITY.md.
 
-Fork the project, use a short branch and add a failing regression check before fixing the issue. Keep client files synchronized with their public/ copies. Run npm run check and npm run self-test. Describe the tests and any network dependencies in your pull request.
+Fork the project, use a focused branch and add a regression check before fixing the issue when possible. The Node dashboard uses the root HTML, client.js and studio.js; the static Pages demo lives in docs/. They are separate entry points. Keep shared evidence schemas consistent.
+
+```sh
+npm ci --ignore-scripts
+npm test
+```
+
+Describe the entry point tested, the browser/device widths, results and any network dependencies in your pull request. Clearly mark untested or unavailable integrations. Never deploy changes or run destructive tests against a production account to prove a PR.
 
 Good first contributions include synthetic folded headers, clearer explanations of missing records and keyboard navigation. Use reserved example domains. Never post raw client messages or credentials. Submit only contributions you can license under MIT.
 

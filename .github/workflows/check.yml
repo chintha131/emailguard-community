@@ -13,7 +13,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm run check
-      - run: npm run self-test
-      - run: node --check docs/lab.js && node tests/demo.cjs
-      - run: node tests/dns.cjs
+      - run: npm ci --ignore-scripts
+      - run: npm test

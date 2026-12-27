@@ -8,9 +8,10 @@
   },
   "scripts": {
     "start": "node server.js",
-    "check": "node --check studio.js && node --check icons.js && node --check client.js && node --check server.js && node -e \"const fs=require('fs'),cp=require('child_process');for(const f of fs.readdirSync('lib').filter(x=>x.endsWith('.js'))){cp.execFileSync(process.execPath,['--check','lib/'+f],{stdio:'inherit'})}\"",
+    "check": "node --check docs/lab.js && node --check docs/dns.js && node --check docs/evidence.js && node --check docs/insights.js && node --check studio.js && node --check icons.js && node --check client.js && node --check server.js && node -e \"const fs=require('fs'),cp=require('child_process');for(const f of fs.readdirSync('lib').filter(x=>x.endsWith('.js'))){cp.execFileSync(process.execPath,['--check','lib/'+f],{stdio:'inherit'})}\"",
     "selftest": "node selftest.js",
-    "self-test": "node selftest.js"
+    "self-test": "node selftest.js",
+    "test": "npm run check && npm run self-test && node tests/demo.cjs && node tests/dns.cjs && node tests/workspace.cjs && node tests/email-code.cjs && node tests/hosted.cjs && node tests/community.cjs"
   },
   "dependencies": {
     "pg": "8.23.1"

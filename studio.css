@@ -143,3 +143,8 @@ body.light nav{--side:#10192e;--text:#fff;--sub:#c4cee3;--accent:#a5b4fc;--activ
 nav summary{color:#9babca}
 body.light nav button[aria-selected=true]{background:#4844ce;color:white}
 body.light .panel-border{box-shadow:0 3px 12px #1c2d5508}
+
+/* Community resources use native links, including keyboard and collapsed-rail access. */
+#community-nav a{display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 13px;border-radius:9px;color:var(--sub);font-size:14px;text-decoration:none;line-height:1.35}
+#community-nav a:hover,#community-nav a:focus-visible{background:var(--active);color:var(--text)}
+@media(min-width:951px){.mini #community-nav a{justify-content:center;padding-inline:0}}
