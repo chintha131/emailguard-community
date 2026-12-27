@@ -12,7 +12,15 @@ child.stdout.once('data',async()=>{
  try {
   const post={method:'POST',headers:{origin:'https://'+host,'content-type':'application/json'},body:JSON.stringify({email,password})};
   assert.equal((await get('/api/health')).status,200);
-  assert.equal((await get('/dashboard.html')).status,302);
+  const guest=await get('/dashboard.html');
+  assert.equal(guest.status,302);
+  assert.equal(guest.headers.get('location'),'/');
+  const home=await get('/');
+  assert.equal(home.status,200);
+  const html=await home.text();
+  assert.match(html,/href="\/login.html"/);
+  assert.doesNotMatch(html,/href="\/dashboard.html"/);
+  assert.match(await (await get('/login.html')).text(),/id="admin-form"/);
   assert.equal((await get('/api/history')).status,401);
   assert.equal((await get('/api/auth/register',post)).status,403);
   assert.equal((await get('/api/auth/admin-login',{...post,headers:{origin:'https://other.example'}})).status,403);

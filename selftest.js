@@ -30,7 +30,7 @@ async function main(){
   let boot='';server.stdout.on('data',d=>boot+=d);server.stderr.on('data',d=>boot+=d);
   let healthy=false;for(let i=0;i<30;i++){try{const r=await request('GET','/api/health');if(r.status===200){healthy=true;add('GET /api/health',r.json?.ok===true&&r.json?.version===VERSION,JSON.stringify(r.json));break}}catch{} await new Promise(r=>setTimeout(r,100));}
   if(!healthy){add('server boot',false,boot.slice(-1000));server.kill();return finish();}
-  const root = await request('GET', '/');add('GET /', root.status === 200 && /<title>EmailGuard.*evidence<\/title>/i.test(root.body)&&root.body.includes("/dashboard.html"));
+  const root = await request('GET', '/');add('GET /', root.status === 200 && /<title>EmailGuard.*evidence<\/title>/i.test(root.body)&&root.body.includes('href="/login.html"'));
   const sourceExposure=await request('GET','/server.js');add('server source is not exposed as a static file',sourceExposure.status===404);
   const authSourceExposure=await request('GET','/lib/auth.js');add('auth internals are not exposed as static files',authSourceExposure.status===404);
   const googleSetup=await request('GET','/auth/google');add('Google sign-in fails closed without provider config',googleSetup.status===302&&googleSetup.headers.location==='/login.html?authError=google-setup');
@@ -38,7 +38,7 @@ async function main(){
   add('login, account, admin, Google, and OTP panels',login.status===200&&/panel-login/.test(login.body)&&/panel-create/.test(login.body)&&/panel-admin/.test(login.body)&&/Continue with Google/.test(login.body)&&/Verify and sign in/.test(login.body));
   add('registration password length and keyboard focus',/minlength="12"/.test(login.body)&&/:focus-visible/.test(login.body)&&/create-phone/.test(login.body));
   const loggedOut=await request('GET','/login.html?loggedOut=1');add('logout notice confirms session cleared',loggedOut.status===200&&/server session has been cleared/.test(loggedOut.body)&&/loggedOut/.test(loggedOut.body));
-  const lockedDash=await request('GET','/dashboard.html');add('dashboard requires authentication',lockedDash.status===302&&lockedDash.headers.location==='/login.html');
+  const lockedDash=await request('GET','/dashboard.html');add('dashboard requires authentication',lockedDash.status===302&&lockedDash.headers.location==='/');
   const lockedApi=await request('GET','/api/capabilities');add('API requires authentication',lockedApi.status===401);
   const registration=await request('POST','/api/auth/register',{name:'EmailGuard Test',email:'test-user@example.test',phone:'+15550104321',password:'SelfTest_User_Pass_982!'});add('account registration stores a user account',registration.status===201&&registration.json?.created===true,JSON.stringify(registration.json));
   const storeText=fs.readFileSync(AUTH_STORE,'utf8');add('account data stores a hash instead of plaintext password',storeText.includes('"hash"')&&!storeText.includes('SelfTest_User_Pass_982!'));

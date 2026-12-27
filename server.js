@@ -917,6 +917,7 @@ async function route(req,res) {
     }
     if (req.method==='GET' && routePath==='/login.html') {
       const html = fs.readFileSync(path.join(ROOT,'login.html'),'utf8')
+        .replace(/<aside class="notice" role="note">.*?<\/aside>/, '<aside class="notice" role="note"><b>Hosted workspace</b>Use your authorized account. For a walkthrough without signing in, <a href="https://chintha131.github.io/emailguard-community/">try the public demo</a>.</aside>')
         .replace('</body>',`<script>show('admin');document.querySelectorAll('.tab,[data-show]').forEach(el=>el.hidden=true)</script></body>`);
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
       return res.end(html);
@@ -955,7 +956,7 @@ async function route(req,res) {
   const {scanHistory,auditLog,warmupPlans,warmupObservations}=space||{};
   if(url.pathname==='/api/preferences'&&req.method==='GET')return json(res,200,{preferences:space.preferences||null});
   if(url.pathname.startsWith('/api/admin/') && auth.current(req)?.role!=='admin')return json(res,403,{error:'Administrator access is required.'});
-  if(req.method==='GET' && /^\/(dashboard|issue-center)\.html$/.test(url.pathname)&&!auth.current(req)){res.writeHead(302,{Location:'/login.html'});return res.end()}
+  if(req.method==='GET' && /^\/(dashboard|issue-center)\.html$/.test(url.pathname)&&!user){res.writeHead(302,{Location:url.pathname==='/dashboard.html'?'/':'/login.html','Cache-Control':'no-store'});return res.end()}
   if(req.method==='GET' && url.pathname==='/api/forensics-dashboard') return json(res,200,forensicsDashboard(scanHistory.filter(x=>!Number(url.searchParams.get('days'))||Date.parse(x.generatedAt)>=Date.now()-Number(url.searchParams.get('days'))*86400000)));
   if(req.method==='GET' && url.pathname==='/api/asset-preview') {
     const raw=url.searchParams.get('url')||''; const u=safeUrl(raw);
@@ -985,6 +986,10 @@ async function route(req,res) {
     if(publicRel!==rel){res.writeHead(302,{Location:'/'+publicRel});return res.end()}
     const file=path.join(ROOT,publicRel);
     res.writeHead(200,{'Content-Type':(file.endsWith('.woff2')?'font/woff2':MIME[path.extname(file)])||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'self'; object-src 'none'",'Referrer-Policy':'same-origin'});
+    if(publicRel==='index.html' && !user) {
+      const landing=fs.readFileSync(file,'utf8').replaceAll('href="/dashboard.html"', 'href="/login.html"');
+      return res.end(landing);
+    }
     return fs.createReadStream(file).pipe(res);
   }
   try {
