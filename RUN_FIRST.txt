@@ -1,10 +1,32 @@
-EMAILGUARD V31.2030.6
+EmailGuard Community | Dashboard and image gallery
+Source build based on chintha131/emailguard-community @ 48f015b
 
-1. Extract this ZIP and open the folder containing package.json.
-2. Run powershell -File .\setup-auth.ps1 to create the local admin configuration.
-3. Add Google OAuth/Twilio credentials to the ignored .env file if you want those providers.
-4. Run npm.cmd install, npm.cmd run check, and npm.cmd run self-test.
-5. Run cmd /c start.bat and open http://127.0.0.1:8787/.
+1. Install Node.js 24 with npm. Extract this folder to a new location. Keep your
+   existing configuration, account files and database backed up separately.
+2. In PowerShell, open the extracted folder containing package.json and run
 
-Dashboard routes require sign-in. Provider credentials are not included. See AUTH_SETUP.md.
+   npm.cmd ci --ignore-scripts
+   npm.cmd test
+   npm.cmd start
 
+   On macOS or Linux use npm in place of npm.cmd. Keep this terminal open.
+3. Visit http://127.0.0.1:8787/ and select Sign in. Create a local account
+   with a unique password. See docs/INSTALL.md for optional admin setup.
+   Hosted access, email codes and external providers have separate settings
+   described in AUTH_SETUP.md. No credentials are included.
+4. Select Email scanner. Use a synthetic message or paste the complete raw
+   source of an authorized message. Leave live checks off for offline analysis.
+   Run the scan and expand stage 04, Open tracking. Select a thumbnail or
+   source URL to inspect an image. Use arrow keys to navigate and Esc to exit.
+5. Stop with Ctrl+C. Read TEST-REPORT.md before using real email. Keep the
+   complete docs folder. The backend imports docs/insights.js.
+
+Only embedded raster images can be previewed without contacting another server.
+Loading an external image or testing its URL may register a tracking event.
+Use only approved public sources. The server checks HTTPS on port 443, skips
+redirects and limits previews to 2 MiB. An unavailable preview does not mean
+an email recipient saw a broken image. The original source remains available.
+
+For a hosted deployment, configure private storage and authentication first.
+Never commit .env, actual mail, screenshots of private reports or databases.
+Treat reports as sensitive.

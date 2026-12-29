@@ -69,12 +69,12 @@ Content-Type: text/html; charset=utf-8
 
 <html><body><h1>Exclusive Summer Release</h1><a href="https://track.example.test/r/a92x?campaign_id=01a01e23&recipient_id=7092">Claim Offer Here</a><a href="https://promo.example.com/product">Product page</a><a href="https://brand.example/unsubscribe">Unsubscribe</a><img src="https://track.example.test/open/px99.gif" width="1" height="1" alt="" /></body></html>`;
     $('raw-email-input').value=raw;$('expected-url-input').value='https://brand.example/summer-sale?sub1=DEPLOY_VAR&campaign_id=01a01e23&recipient_id=7092';$('expected-landing-input').value='https://brand.example/summer-sale?sub1=DEPLOY_VAR&campaign_id=01a01e23&recipient_id=7092';notify('SAMPLE CAMPAIGN EML LOADED')};
-  window.clearScannerInputs=function(){localStorage.removeItem(restoreKey);['raw-email-input','expected-url-input','expected-landing-input','manual-pixel-input','test-recipient-input'].forEach(id=>{const e=$(id);if(e)e.value=''});state.currentScan=null;state.issues=[];resetEvidenceView();
+  window.clearScannerInputs=function(){resetGallery();localStorage.removeItem(restoreKey);['raw-email-input','expected-url-input','expected-landing-input','manual-pixel-input','test-recipient-input'].forEach(id=>{const e=$(id);if(e)e.value=''});state.currentScan=null;state.issues=[];resetEvidenceView();
     for(const id of ['stage08-landing-urls','stage05-tracking-url','param-raw-url','param-expected-url'])text(id,'');;$('mail-insights')?.remove();
     for(const key of ['spf','dkim','dmarc','links','pixel','landing'])text('ticker-'+key,key.toUpperCase()+' · NOT TESTED');
     window.paintEvidence?.();window.syncAdvisor?.();renderIssueCenter([]);renderInventory(null);notify('SCANNER INPUTS CLEARED')};
 window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:'{}'})}finally{window.clearScannerInputs();state.activeTab='dashboard';state.activeAIMode='chat';sessionStorage.clear();location.assign('/login.html?loggedOut=1')}};
-  window.openEvidenceUrl=u=>/^https?:\/\//i.test(u||'')&&window.open(u,'_blank','noopener,noreferrer');
+  window.openEvidenceUrl=u=>{const i=gallery.findIndex(entry=>entry.im.url===u);if(i>=0){position=i;viewer.showModal();paint();return}return /^https?:\/\//i.test(u||'')&&window.open(u,'_blank','noopener,noreferrer');};
   function renderInventory(d){
     const s=d?.summary||{},u=d?.tracking?.unsubscribe||d?.content?.unsubscribe||{},links=arr(d?.tracking?.links),mal=links.filter(x=>x.malformed),c=s.linkCounts||{};
     text('inv-anchor-count',s.linksFound??links.filter(x=>x.kind==='anchor').length);text('inv-url-count',s.urlReferencesFound??links.length);text('inv-tracking-count',s.trackingUrlsFound??c.tracking??0);text('inv-pixel-count',s.pixelsFound??arr(d?.tracking?.pixels).length);text('inv-unsub-count',s.unsubscribeFound??u.count??0);text('inv-malformed-count',s.malformedUrls??mal.length);
@@ -162,7 +162,7 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
       d.generatedAt?'RECORDED':'NOT TESTED',h.status||'NOT TESTED','READY'];
     stageStates.forEach((v,i)=>text('stage'+String(i+2).padStart(2,'0')+'-badge',v));
 
-    const imgs=arr(t.images),px=arr(t.pixels),possible=arr(t.possiblePixels);const htmlReady=!!d.mime?.htmlPresent;const imgState=htmlReady?String(imgs.length):'NOT_TESTED';const pxState=htmlReady?String(px.length):'NOT_TESTED';const possibleState=htmlReady?String(possible.length):'NOT_TESTED';html('stage04-summary',`<div class="grid grid-cols-2 lg:grid-cols-6 gap-2">${metric('ALL IMAGES',imgState)}${metric('TRACKING PIXELS',pxState)}${metric('POSSIBLE PIXELS',possibleState)}${metric('REMOTE',htmlReady?imgs.filter(x=>x.source==='remote').length:'NOT_TESTED')}${metric('CLICKABLE LINKS',htmlReady?(s.linksFound??0):'NOT_TESTED')}${metric('UNSUBSCRIBE',s.unsubscribeFound??0)}</div>`);html('stage04-images',imagesHTML(imgs,dg.imageChecks));html('stage04-content-summary',`<div class="text-slate-300">${esc(arr(d.content?.hrefs).length)} href(s) // ${esc(arr(d.content?.forms).length)} form(s) // ${esc(arr(d.content?.scripts).length)} script reference(s) // ${esc(arr(d.content?.cssLinks).length)} CSS link(s)</div>`);html('stage04-content-details',pre({unsubscribe:d.content?.unsubscribe,plainUrls:d.content?.plainUrls}));
+    const imgs=arr(t.images),px=arr(t.pixels),possible=arr(t.possiblePixels);const htmlReady=!!d.mime?.htmlPresent;const imgState=htmlReady?String(imgs.length):'NOT_TESTED';const pxState=htmlReady?String(px.length):'NOT_TESTED';const possibleState=htmlReady?String(possible.length):'NOT_TESTED';html('stage04-summary',`<div class="grid grid-cols-2 lg:grid-cols-6 gap-2">${metric('Unique images',imgState)}${metric('TRACKING PIXELS',pxState)}${metric('POSSIBLE PIXELS',possibleState)}${metric('REMOTE',htmlReady?imgs.filter(x=>x.source==='remote').length:'NOT_TESTED')}${metric('CLICKABLE LINKS',htmlReady?(s.linksFound??0):'NOT_TESTED')}${metric('UNSUBSCRIBE',s.unsubscribeFound??0)}</div>`);html('stage04-images',imagesHTML(imgs,dg.imageChecks));html('stage04-content-summary',`<div class="text-slate-300">${esc(arr(d.content?.hrefs).length)} href(s) // ${esc(arr(d.content?.forms).length)} form(s) // ${esc(arr(d.content?.scripts).length)} script reference(s) // ${esc(arr(d.content?.cssLinks).length)} CSS link(s)</div>`);html('stage04-content-details',pre({unsubscribe:d.content?.unsubscribe,plainUrls:d.content?.plainUrls}));
     html('stage05-body',trackingHTML(t,dg));text('stage05-tracking-url',t.actualTrackingUrl||'NOT FOUND');html('stage06-body',parameterHTML(t));text('param-raw-url',t.actualTrackingUrl||'NOT FOUND');text('param-expected-url',$('expected-url-input')?.value||'NOT PROVIDED');html('param-audit-tbody',parameterRows(t.parameterComparison));
     html('stage07-body',domainsHTML(d.domains));html('stage08-body',landingHTML(t,dg));html('stage08-landing-urls',pre({rawLandingUrl:t.rawLandingUrl,finalLandingUrl:t.finalLandingUrl,landingEvidence:t.landingEvidence}));html('stage09-body',correlationHTML(d));html('stage10-body',timelineHTML(d));html('stage11-body',summaryHTML(d));renderIssueCenter(d.issues);renderInventory(d);injectCompareButton();
   }
@@ -171,6 +171,8 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
   
   function safeHref(u){try{const x=new URL(String(u||''));return /^https?:$/.test(x.protocol)?x.href:''}catch{return''}}
   function linkOut(u,label){
+    const i=arr(state.currentScan?.tracking?.images).findIndex(x=>x.url===u);
+    if(i>=0)return `<button class="asset-url" data-preview-index="${i}">${esc(label||u)}</button>`;
     const href=safeHref(u); if(!href) return esc(label||u||'NOT RETURNED');
     return `<a class="v205-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(href)}">${esc(label||href)}</a>`;
   }
@@ -178,34 +180,125 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
     const valid=rows.filter(x=>x&&x[1]!==undefined&&x[1]!==null&&x[1]!=='');
     return valid.length?`<div class="v205-list">${valid.map(([k,v,status])=>`<div class="v205-row"><span class="k">${esc(k)}</span><span class="v">${typeof v==='string'&&/^https?:\/\//i.test(v)?linkOut(v):esc(v)}</span><span class="s ${String(status||'').includes('PASS')?'text-emerald-400':String(status||'').includes('FAIL')?'text-rose-400':'text-amber-400'}">${esc(status||'OBSERVED')}</span></div>`).join('')}</div>`:`<div class="v205-empty">NO DATA RETURNED FOR THIS CHECK.</div>`;
   }
+  const viewer=document.createElement('dialog');
+  viewer.id='assetViewer';
+  viewer.setAttribute('aria-labelledby','assetName');
+  viewer.innerHTML=`<div class="viewer-body">
+    <div class="row"><strong id="assetName" class="flex-1"></strong><button data-act="full">Fullscreen</button><button data-act="close" autofocus>Close ×</button></div>
+    <div class="asset-stage"><img hidden alt=""><div role="status"></div><button data-act="load" hidden>Load external image</button></div>
+    <div class="row"><button data-act="prev">Previous</button><button data-act="next">Next</button>
+    <button data-act="out" aria-label="Zoom out">−</button><button data-act="fit">Fit</button><button data-act="in" aria-label="Zoom in">+</button><button data-act="rotate">Rotate</button><button data-act="copy">Copy URL</button><button data-act="save">Download</button></div></div>`;
+  document.body.append(viewer);
+  const stage=viewer.querySelector('.asset-stage'), picture=stage.querySelector('img'), statusText=stage.querySelector('[role=status]');
+  const action=k=>viewer.querySelector('[data-act="'+k+'"]');
+  let gallery=[],position=0,scale=0,angle=0,startX;
+  stage.addEventListener('touchstart',e=>{startX=e.touches.length===1?e.touches[0].clientX:null},{passive:true});
+  stage.addEventListener('touchend',e=>{
+    if(startX==null||scale||e.touches.length)return;
+    const delta=e.changedTouches[0].clientX-startX;
+    if(Math.abs(delta)>70)action(delta<0?'next':'prev').click();
+    startX=null;
+  },{passive:true});
+  function resetGallery(){
+    if(viewer.open)viewer.close();
+    for(const entry of gallery){
+      entry.controller?.abort();
+      if(entry.src?.startsWith('blob:'))URL.revokeObjectURL(entry.src);
+    }
+    gallery=[];
+  }
+  function makeEntry(im){
+    const data=im.preview||im.url||'';
+    const type=/^data:image\/(png|jpeg|gif|webp|avif);base64,[a-z0-9+/=\s]+$/i.exec(data);
+    return {im,src:type?data:null,ext:type?.[1],remote:/^https:\/\//i.test(im.url)};
+  }
+  function thumb(entry){
+    return entry.src?'<img loading="lazy" decoding="async" alt="'+esc(entry.im.alt||'Preview image')+'" src="'+esc(entry.src)+'">':entry.error?'Preview unavailable':entry.remote?'Preview external image':'View image details';
+  }
+  function paint(){
+    const item=gallery[position];if(!item)return;
+    const {im,src,error,remote,busy}=item;
+    $('assetName').textContent='Image '+(position+1)+' of '+gallery.length+' · '+(im.alt||im.domain||im.source);
+    scale=angle=0;picture.style.transform='';picture.style.width='';picture.hidden=true;picture.removeAttribute('src');
+    picture.alt=im.alt||'Email image';
+    statusText.textContent=busy?'Loading image…':error||(src?'Decoding image…':remote?'Fetching this image contacts the sender and may register an open.':'No supported embedded image or secure HTTPS source. Inspect the source for details.');
+    action('load').hidden=!!src||!remote||busy||!!error;
+    for(const k of ['in','out','fit','save','rotate'])action(k).disabled=true;
+    action('prev').disabled=position===0;action('next').disabled=position===gallery.length-1;
+    if(src)picture.src=src;
+  }
+  picture.onload=()=>{
+    picture.hidden=false;statusText.textContent='';
+    for(const k of ['in','out','fit','save','rotate'])action(k).disabled=false;
+  };
+  picture.onerror=()=>{statusText.textContent='This file could not be decoded as an image.'};
+  viewer.onclose=()=>{viewer.classList.remove('wide');picture.removeAttribute('src');action('full').textContent='Fullscreen'};
+  document.addEventListener('fullscreenchange',()=>{if(viewer.open)action('full').textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen'});
+  viewer.onkeydown=e=>{
+    if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();action(e.key==='ArrowLeft'?'prev':'next').click()}
+  };
+  viewer.onclick=async e=>{
+    const k=e.target.dataset.act,item=gallery[position];if(!k||!item)return;
+    if(k==='rotate'){angle=(angle+90)%360;picture.style.transform='rotate('+angle+'deg)';return}
+    if(k==='copy')return copyValue(item.im.url);
+    if(k==='close')return viewer.close();
+    if(k==='next'||k==='prev'){position+=k==='next'?1:-1;return paint()}
+    if(k==='full'){
+      try{if(document.fullscreenElement)await document.exitFullscreen();else await viewer.firstElementChild.requestFullscreen()}
+      catch{action(k).textContent=viewer.classList.toggle('wide')?'Restore':'Fullscreen'}
+    }
+    if(k==='load'&&item.remote&&!item.busy){
+      item.busy=true;item.controller=new AbortController();paint();
+      try{
+        const response=await fetch('/api/asset-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:item.im.url}),signal:item.controller.signal});
+        if(!response.ok)throw Error((await response.json()).error||'Preview unavailable');
+        const blob=await response.blob();
+        if(!/^image\/(png|jpeg|gif|webp|avif)$/.test(blob.type))throw Error('Unsupported file type');
+        if(item.controller.signal.aborted)return;
+        item.src=URL.createObjectURL(blob);item.ext=blob.type.split('/')[1];
+      }catch(err){item.error=err.message}
+      finally{
+        item.busy=false;
+        const i=gallery.indexOf(item);
+        if(i>=0){const t=document.querySelector('[data-thumb="'+i+'"]');if(t)t.innerHTML=thumb(item);if(position===i&&viewer.open)paint()}
+      }
+    }
+    if(k==='save'&&item.src){
+      const a=document.createElement('a');a.download='image-'+(position+1)+'.'+item.ext;a.href=item.src;a.click();
+    }
+    if(['in','out','fit'].includes(k)){
+      scale=k==='fit'?0:Math.max(1,Math.min(16000,(scale||picture.clientWidth)*(k==='in'?1.5:1/1.5)));
+      picture.style.width=scale?scale+'px':'';
+    }
+  };
+  document.addEventListener('error',e=>{
+    if(e.target.matches?.('[data-thumb] img'))e.target.parentNode.textContent='Preview unavailable';
+  },true);
+  document.addEventListener('click',e=>{
+    const copy=e.target.closest('[data-copy-link]');if(copy)return copyValue(copy.dataset.copyLink);
+    const final=e.target.closest('[data-open-final]');if(final)return window.openEvidenceUrl(final.dataset.openFinal);
+    const b=e.target.closest('[data-preview-index],[data-copy-index]');if(!b)return;
+    e.preventDefault();
+    if(b.hasAttribute('data-copy-index'))return copyValue(gallery[b.dataset.copyIndex].im.url);
+    position=Number(b.dataset.previewIndex);if(!gallery[position])return;
+    viewer.showModal();paint();
+  });
   function imagesHTML(images,checks){
-    const map=new Map(arr(checks).map(x=>[x.url,x]));
-    if(!images.length)return '<div class="v205-empty">NO IMAGE ASSETS FOUND — HTML IMAGE INVENTORY IS EMPTY.</div>';
-    return `<div class="image-grid">${images.map((x,i)=>{
-      const cc=map.get(x.url),q=encodeURIComponent(x.url||'');
-      const cls=x.classification==='TRACKING PIXEL'?'pixel-card':x.classification==='POSSIBLE TRACKING PIXEL'?'possible-pixel-card':'';
-      return `<article class="image-card ${cls}">
-        <div class="image-card-top">
-          <div class="preview-shell"><button type="button" onclick="this.nextElementSibling.src=this.nextElementSibling.dataset.src;this.nextElementSibling.hidden=false;this.remove()">Load external image (may track)</button><img hidden class="real-image-preview" data-src="/api/asset-preview?url=${q}" alt="${esc(x.alt||`Image ${i+1}`)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'preview-unavailable',textContent:'IMAGE PREVIEW UNAVAILABLE'}))"></div>
-          <div class="image-meta flex-1">
-            <div class="flex justify-between gap-2"><b class="text-amber-400">IMAGE #${i+1}</b><span class="status-badge">${esc(x.classification||'IMAGE')}</span></div>
-            <div class="text-slate-400 break-all mt-1">${linkOut(x.url,x.url)}</div>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-1 mt-2 text-[9px]">
-              <div>SIZE <b>${esc(x.width||'—')} × ${esc(x.height||'—')}</b></div>
-              <div>HTTP <b>${esc(cc?.http?.finalStatus??'NOT TESTED')}</b></div>
-              <div>HTTPS <b>${x.https?'PASS':'NOT VERIFIED'}</b></div>
-              <div>DOMAIN <b>${esc(x.domain||'—')}</b></div>
-            </div>
-            <div class="text-slate-500 mt-2">${esc(x.classificationReason||'No classification reason returned.')}</div>
-          </div>
-        </div>
-        <div class="image-actions mt-2">
-          <button type="button" class="mini-action" data-image-index="${i}">VIEW IMAGE</button>
-          <button type="button" class="mini-action" onclick="copyValue(${JSON.stringify(x.url||'')})">COPY URL</button>
-          <button type="button" class="mini-action" data-image-source="${i}">VIEW HTML</button>
-          <button type="button" class="mini-action" data-image-test="${i}">RUN TEST</button>
-          <button type="button" class="mini-action" data-image-domain="${esc(x.domain||'')}">VIEW DOMAIN</button>
-          <button type="button" class="mini-action" data-image-evidence="${i}">EVIDENCE</button>
+    resetGallery();gallery=images.map(makeEntry);
+    const map=new Map(arr(checks).map(c=>[c.url,c]));
+    return gallery.map((entry,i)=>{
+      const x=entry.im,cc=map.get(x.url);
+      return `<article class="image-card">
+        <button class="asset-thumb" data-thumb="${i}" data-preview-index="${i}" aria-label="Preview image ${i+1}">${thumb(entry)}</button>
+        <strong>${i+1}. ${esc(x.alt||x.domain||x.source)}</strong>
+        <span class="status-badge">${esc(x.classification)}${x.signals?.hidden?' · Hidden':''} · ${x.occurrences||1} reference(s)</span>
+        <button class="asset-url" data-preview-index="${i}">${esc(/^data:/i.test(x.url)?'Embedded image':x.url)}</button>
+        <div>${esc(x.width||'Auto')} × ${esc(x.height||'Auto')} · HTTP ${esc(cc?.http?.finalStatus??'not tested')}</div>
+        <small>${esc(x.classificationReason)}</small>
+        <div class="row">
+          <button data-preview-index="${i}">Preview</button><button data-copy-index="${i}">Copy URL</button>
+          <button data-image-evidence="${i}">Evidence</button><button data-image-source="${i}">Source</button>
+          ${x.domain?`<button data-image-domain="${esc(x.domain)}">Domain</button><button data-image-test="${i}">Run test</button>`:''}
         </div>
         <details class="mt-2"><summary>IMAGE / HTML DETAILS</summary>
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[9px] mt-2">
@@ -217,9 +310,9 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
           ${pre({originalHtml:x.originalHtml,signals:x.signals,confidence:x.confidence,dns:cc?.dns,tls:cc?.tls,http:cc?.http})}
         </details>
       </article>`;
-    }).join('')}</div>`;
+    }).join('')||'<p>No images found in this message.</p>';
   }
-  function trackingHTML(t,d){const ls=arr(t.trackingLinks),ch=arr(d.trackingChecks);return `<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${metric('CLICKABLE LINKS',arr(t.links).filter(x=>x.kind==='anchor').length)}${metric('TRACKING URLS',ls.length)}${metric('CHECKED',ch.length)}${metric('FAILED',ch.filter(x=>x.http?.status==='FAIL').length)}</div><div class="mt-2 space-y-2">${ls.map((u,i)=>{const c=ch.find(x=>x.url===u), item=arr(t.links).find(x=>x.url===u);return `<article class="url-evidence"><div class="flex justify-between gap-2"><b class="text-cyan-300">CLICK TRACKING #${i+1}</b><span class="status-badge">${esc(c?.http?.finalStatus??'NOT TESTED')}</span></div><div class="url-evidence-value mt-1 break-all">${esc(u)}</div><div class="text-[9px] text-slate-500">DOMAIN: ${esc(domainOfClient(u))} · FINAL: ${esc(c?.http?.finalUrl??'—')} · LATENCY: ${esc(c?.http?.totalLatencyMs??'—')} ms</div><div class="link-actions"><button type="button" class="mini-action" data-link-url="${esc(u)}">INVESTIGATE</button><button type="button" class="mini-action" onclick="copyValue(${JSON.stringify(u)})">COPY URL</button>${item?.type==='UNSUBSCRIBE'?'':'<button type="button" class="mini-action" data-link-test-url="'+esc(u)+'">RUN TEST</button>'}</div><div class="link-meaning"><b>WHAT THIS LINK APPEARS TO DO:</b> ${esc(item?.type==='TRACKING'?'This URL appears to be a tracking redirect. A live test can show whether it responds and where it forwards.':'This URL is classified as a clickable message link based on its extracted HTML/text evidence.')}</div>${c?`<details class="mt-2"><summary>RAW TEST EVIDENCE</summary>${pre(c)}</details>`:''}</article>`}).join('')}</div>`}
+  function trackingHTML(t,d){const ls=arr(t.trackingLinks),ch=arr(d.trackingChecks);return `<div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${metric('CLICKABLE LINKS',arr(t.links).filter(x=>x.kind==='anchor').length)}${metric('TRACKING URLS',ls.length)}${metric('CHECKED',ch.length)}${metric('FAILED',ch.filter(x=>x.http?.status==='FAIL').length)}</div><div class="mt-2 space-y-2">${ls.map((u,i)=>{const c=ch.find(x=>x.url===u), item=arr(t.links).find(x=>x.url===u);return `<article class="url-evidence"><div class="flex justify-between gap-2"><b class="text-cyan-300">CLICK TRACKING #${i+1}</b><span class="status-badge">${esc(c?.http?.finalStatus??'NOT TESTED')}</span></div><div class="url-evidence-value mt-1 break-all">${esc(u)}</div><div class="text-[9px] text-slate-500">DOMAIN: ${esc(domainOfClient(u))} · FINAL: ${esc(c?.http?.finalUrl??'—')} · LATENCY: ${esc(c?.http?.totalLatencyMs??'—')} ms</div><div class="link-actions"><button type="button" class="mini-action" data-link-url="${esc(u)}">INVESTIGATE</button><button type="button" class="mini-action" data-copy-link="${esc(u)}">COPY URL</button>${item?.type==='UNSUBSCRIBE'?'':'<button type="button" class="mini-action" data-link-test-url="'+esc(u)+'">RUN TEST</button>'}</div><div class="link-meaning"><b>WHAT THIS LINK APPEARS TO DO:</b> ${esc(item?.type==='TRACKING'?'This URL appears to be a tracking redirect. A live test can show whether it responds and where it forwards.':'This URL is classified as a clickable message link based on its extracted HTML/text evidence.')}</div>${c?`<details class="mt-2"><summary>RAW TEST EVIDENCE</summary>${pre(c)}</details>`:''}</article>`}).join('')}</div>`}
   function parameterHTML(t){return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-2">${metric('TRACKING URL AUDIT',t.parameterComparison?.status||'NOT_TESTED')}${metric('LANDING URL AUDIT',t.landingParameterComparison?.status||'NOT_TESTED')}</div><div class="mt-2"><table class="hyper-table"><thead><tr><th>PARAMETER</th><th>ACTUAL</th><th>EXPECTED</th><th>STATUS</th></tr></thead><tbody>${parameterRows(t.parameterComparison)}</tbody></table></div><div class="mt-2">${pre({tracking:t.parameterComparison,landing:t.landingParameterComparison})}</div>`}
   function parameterRows(pc){const dif=arr(pc?.differences);return dif.length?dif.map(x=>`<tr><td>${esc(x.key)}</td><td class="break-all text-rose-400">${esc(arr(x.actual).join(', ')||'MISSING')}</td><td class="break-all text-amber-300">${esc(arr(x.expected).join(', ')||'MISSING')}</td><td class="text-rose-400">MISMATCH</td></tr>`).join(''):'<tr><td colspan="4" class="p-3 text-center text-slate-500">NO DIFFERENCES OR NOT TESTED</td></tr>'}
   function domainsHTML(ds){return `<div class="overflow-auto"><table class="hyper-table"><thead><tr><th>DOMAIN</th><th>ROLE</th><th>ACTION</th></tr></thead><tbody>${arr(ds).map((x,i)=>`<tr><td class="text-cyan-300 break-all">${esc(x.domain)}</td><td>${esc(x.role)}</td><td><button type="button" class="mini-action" data-domain-name="${esc(x.domain)}">VIEW DOMAIN</button></td></tr>`).join('')||'<tr><td colspan="3">No domains.</td></tr>'}</tbody></table></div>`}
@@ -245,7 +338,7 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
       ['CONTENT TYPE',h.headers?.['content-type']||'NOT RETURNED','OBSERVED'],
       ['SERVER',h.headers?.server||'NOT RETURNED','OBSERVED']
     ])}</div>
-    <div class="v205-actions"><button type="button" class="v205-btn primary" onclick="rerunEvidence()">RETEST LANDING</button>${final?`<button type="button" class="v205-btn info" onclick="window.open(${JSON.stringify(final)},'_blank','noopener,noreferrer')">OPEN FINAL URL</button>`:''}</div>
+    <div class="v205-actions"><button type="button" class="v205-btn primary" onclick="rerunEvidence()">RETEST LANDING</button>${final?`<button type="button" class="v205-btn info" data-open-final="${esc(final)}">OPEN FINAL URL</button>`:''}</div>
     <div class="mt-2">${pre({landingUrl:h.finalUrl||t.finalLandingUrl,rawLandingUrl:t.rawLandingUrl,landingEvidence:t.landingEvidence,tls:d.landingTls||null,http:h,page})}</div>`;
   }
   function correlationHTML(d){
@@ -258,8 +351,8 @@ window.logoutDemo=async function(){try{await fetch('/api/auth/logout',{method:'P
     </div>
     <div class="mt-2">${stageRows([
       ['EMAIL RECEIVED',d.summary?.delivery||'UNVERIFIED','OBSERVED'],
-      ['OPEN EVENT',pixels?'PIXEL DETECTED':'NOT DETECTED','INFO'],
-      ['CLICK EVENT',tracking?'TRACKING URL PRESENT':'NOT DETECTED','INFO'],
+      ['OPEN EVENT','NOT CONNECTED','INFO'],
+      ['CLICK EVENT','NOT CONNECTED','INFO'],
       ['EVENT DATABASE', 'NOT CONNECTED','UNVERIFIED']
     ])}</div>
     <div class="mt-2 text-slate-500 text-[8.5px]">Correlation is descriptive. Presence of a link, redirect, pixel or external domain does not prove that a mailbox or event occurred.</div>`;
@@ -298,7 +391,7 @@ function renderIssueCenter(issues){state.issues=arr(issues);const root=$('issue-
   function openDrawer(title,body){ensureDrawer();text('eg-drawer-title',title);html('eg-drawer-body',body);$('eg-investigation-drawer').classList.remove('hidden')}
   function closeDrawer(){$('eg-investigation-drawer')?.classList.add('hidden')}
   function linkInvestigation(item,index){const d=state.currentScan;if(!d||!item)return;const check=arr(d.diagnostics?.trackingChecks).find(x=>x.url===item.url)||null;const unsub=item.type==='UNSUBSCRIBE';const final=check?.http?.finalUrl||item.url;openDrawer(`LINK #${index+1} // ${item.type||'UNKNOWN'}`,`<div class="drawer-grid"><div><span>URL</span><b class="break-all">${esc(item.url)}</b></div><div><span>TYPE</span><b>${esc(item.type||'UNKNOWN')}</b></div><div><span>DOMAIN</span><b>${esc(domainOfClient(item.url))}</b></div><div><span>HTTP</span><b>${esc(check?.http?.finalStatus??'NOT TESTED')}</b></div><div><span>REDIRECTS</span><b>${esc(Math.max(0,(check?.http?.hops||[]).length-1))}</b></div><div><span>FINAL URL</span><b class="break-all">${esc(final)}</b></div><div><span>RESPONSE</span><b>${esc(check?.http?.totalLatencyMs??'—')} ms</b></div><div><span>TRACKING</span><b>${item.type==='TRACKING'?'YES':'NO'}</b></div></div><section class="drawer-section"><h3>WHAT DOES THIS LINK DO?</h3><p>${esc(item.type==='TRACKING'?'This URL appears to be a tracking redirect. It may record the click before forwarding, but a click event cannot be claimed from the URL alone.':'This is a clickable message URL extracted from the source.')}</p></section><section class="drawer-section"><h3>EVIDENCE</h3>${pre({item,check,parameterComparison:d.tracking?.parameterComparison})}</section><section class="drawer-actions"><button type="button" class="drawer-btn" data-drawer-open-url>OPEN URL</button><button type="button" class="drawer-btn" data-drawer-copy>COPY URL</button><button type="button" class="drawer-btn" data-drawer-test ${unsub?'disabled title="Unsubscribe links require explicit confirmation"':''}>${unsub?'CONFIRM TEST':'RUN TEST AGAIN'}</button><button type="button" class="drawer-btn" data-drawer-domain>VIEW DNS</button><button type="button" class="drawer-btn" data-drawer-copy-evidence>COPY EVIDENCE</button></section>`);state.drawer={item,index,check,final,unsub}}
-  function imageInvestigation(im,index){const d=state.currentScan,c=arr(d?.diagnostics?.imageChecks).find(x=>x.url===im.url);openDrawer(`IMAGE #${index+1} // ${im.classification}`,`<div class="drawer-grid"><div><span>IMAGE URL</span><b class="break-all">${esc(im.url)}</b></div><div><span>DOMAIN</span><b>${esc(im.domain||domainOfClient(im.url))}</b></div><div><span>SIZE</span><b>${esc(im.width||'—')} × ${esc(im.height||'—')}</b></div><div><span>CLASSIFICATION</span><b>${esc(im.classification)}</b></div><div><span>CONFIDENCE</span><b>${esc(im.confidence)}</b></div><div><span>HTTP</span><b>${esc(c?.http?.finalStatus??'NOT TESTED')}</b></div></div><section class="drawer-section"><h3>WHY?</h3><p>${esc(im.classificationReason||'No explanation available.')}</p></section><section class="drawer-section"><h3>EVIDENCE</h3>${pre({originalHtml:im.originalHtml,signals:im.signals,http:c?.http,tls:c?.tls,dns:c?.dns})}</section><section class="drawer-actions"><button type="button" class="drawer-btn" data-image-open>VIEW IMAGE</button><button type="button" class="drawer-btn" data-image-copy>COPY URL</button><button type="button" class="drawer-btn" data-image-test>RUN TEST</button><button type="button" class="drawer-btn" data-image-source>VIEW SOURCE</button><button type="button" class="drawer-btn" data-drawer-domain>VIEW DOMAIN</button></section>`);state.drawer={image:im,index,check:c}}
+  function imageInvestigation(im,index){const d=state.currentScan,c=arr(d?.diagnostics?.imageChecks).find(x=>x.url===im.url);openDrawer(`IMAGE #${index+1} // ${im.classification}`,`<div class="drawer-grid"><div><span>IMAGE URL</span><b class="break-all">${esc(im.url)}</b></div><div><span>DOMAIN</span><b>${esc(im.domain||domainOfClient(im.url))}</b></div><div><span>SIZE</span><b>${esc(im.width||'—')} × ${esc(im.height||'—')}</b></div><div><span>CLASSIFICATION</span><b>${esc(im.classification)}</b></div><div><span>CONFIDENCE</span><b>${esc(im.confidence)}</b></div><div><span>HTTP</span><b>${esc(c?.http?.finalStatus??'NOT TESTED')}</b></div></div><section class="drawer-section"><h3>WHY?</h3><p>${esc(im.classificationReason||'No explanation available.')}</p></section><section class="drawer-section"><h3>EVIDENCE</h3>${pre({originalHtml:im.originalHtml,signals:im.signals,http:c?.http,tls:c?.tls,dns:c?.dns})}</section><section class="drawer-actions"><button type="button" class="drawer-btn" data-preview-index="${index}">VIEW IMAGE</button><button type="button" class="drawer-btn" data-copy-index="${index}">COPY URL</button><button type="button" class="drawer-btn" data-image-test="${index}">RUN TEST</button><button type="button" class="drawer-btn" data-image-source="${index}">VIEW SOURCE</button><button type="button" class="drawer-btn" data-drawer-domain>VIEW DOMAIN</button></section>`);state.drawer={image:im,index,check:c}}
   function injectCompareButton(){if($('eg-compare-emails-btn'))return;const host=$('stage01-body')?.parentElement?.parentElement; if(!host)return;const b=document.createElement('button');b.id='eg-compare-emails-btn';b.type='button';b.className='mt-2 amber-header px-3 py-2 font-bold text-[10px]';b.textContent='COMPARE THIS EMAIL WITH ANOTHER';b.onclick=()=>openCompareModal();host.appendChild(b)}
   function openCompareModal(){if($('eg-compare-modal')){$('eg-compare-modal').classList.remove('hidden');return}const m=document.createElement('div');m.id='eg-compare-modal';m.className='eg-modal';m.innerHTML=`<div class="eg-modal-panel"><div class="eg-modal-head"><b>COMPARE EMAIL A vs EMAIL B</b><button type="button" class="drawer-close" onclick="closeCompareModal()">×</button></div><div class="compare-grid"><div><label>EMAIL A</label><textarea id="compare-email-a" class="compare-input">${esc($('raw-email-input')?.value||'')}</textarea></div><div><label>EMAIL B</label><textarea id="compare-email-b" class="compare-input" placeholder="Paste second raw email / EML here..."></textarea></div></div><div class="drawer-actions"><button type="button" class="drawer-btn" onclick="runEmailCompare()">COMPARE</button><button type="button" class="drawer-btn" onclick="closeCompareModal()">CLOSE</button></div><div id="compare-result" class="mt-3"></div></div>`;document.body.appendChild(m)}
   window.closeCompareModal=()=>$('eg-compare-modal')?.remove();
@@ -317,7 +410,7 @@ function renderIssueCenter(issues){state.issues=arr(issues);const root=$('issue-
   window.exportDiagnosticCSV=()=>{if(!state.currentScan)return notify('RUN A SCAN FIRST',false);const rows=[['severity','code','title','evidence'],...state.issues.map(x=>[x.severity,x.code,x.title,safeJson(x.evidence)])];download('emailguard-issues-v20.csv',rows.map(r=>r.map(csv).join(',')).join('\n'),'text/csv')};
   function csv(v){if(/^\s*[=+@-]/.test(String(v??'')))v="'"+v;return '"'+String(v??'').replace(/"/g,'""')+'"'}
   function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);notify('EXPORTED '+name)}
-  window.runCampaignScan=async()=>{const raw=String($('raw-email-input')?.value||'').trim();if(!raw)return notify('PASTE OR UPLOAD RAW EMAIL SOURCE FIRST',false);if(!await health())return notify('BACKEND OFFLINE — START NODE SERVER AT 127.0.0.1:8787',false);readSettings();notify('V30.2030 12-STAGE SCAN STARTED...');try{const d=await api('/api/campaign/scan',{rawEmail:raw,expectedTrackingUrl:$('expected-url-input')?.value.trim()||'',expectedLandingUrl:$('expected-landing-input')?.value.trim()||'',manualPixelUrl:$('manual-pixel-input')?.value.trim()||'',testRecipient:$('test-recipient-input')?.value.trim()||'',live:$('live-diagnostics-input')?.checked!==false,settings:{...state.settings,live:$('live-diagnostics-input').checked},profile:state.settings.profile},window.scanSignal);renderScan(d);if(state.settings.autosave)localStorage.setItem(restoreKey,d.scanId);refreshForensicsDashboard();notify('SCAN COMPLETE — EVIDENCE RENDERED')}catch(e){notify('SCAN FAILED: '+e.message,false)}};
+  window.runCampaignScan=async()=>{const raw=String($('raw-email-input')?.value||'').trim();if(!raw)return notify('Paste an email or upload an EML file to start.',false);if(!await health())return notify('BACKEND OFFLINE — START NODE SERVER AT 127.0.0.1:8787',false);readSettings();notify('Scanning message…');try{const d=await api('/api/campaign/scan',{rawEmail:raw,confirmTrackingRequests:$('live-diagnostics-input').checked&&confirm('Contact email URLs? This may register opens or clicks. Cancel to skip URL requests.'),expectedTrackingUrl:$('expected-url-input')?.value.trim()||'',expectedLandingUrl:$('expected-landing-input')?.value.trim()||'',manualPixelUrl:$('manual-pixel-input')?.value.trim()||'',testRecipient:$('test-recipient-input')?.value.trim()||'',live:$('live-diagnostics-input')?.checked!==false,settings:{...state.settings,live:$('live-diagnostics-input').checked},profile:state.settings.profile},window.scanSignal);renderScan(d);if(state.settings.autosave)localStorage.setItem(restoreKey,d.scanId);refreshForensicsDashboard();notify('Scan complete. Results are ready.')}catch(e){notify('SCAN FAILED: '+e.message,false)}};
   window.runDnsSuite=async()=>{const target=String($('system-tool-target')?.value||$('domain-hyper-input')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);text('system-tool-status','RUNNING FULL DNS SUITE');try{const d=await api('/api/domain/dns/all',{domain:target});text('system-tool-status','FULL DNS // COMPLETE');text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','FULL DNS // FAILED');text('system-tool-result','ERROR\n'+e.message)}};
   window.runInfrastructureFromTool=async()=>{const target=String($('system-tool-target')?.value||'').trim();if(!target)return notify('ENTER TARGET FIRST',false);try{const d=await api('/api/infrastructure-audit',{domains:[target],timeoutMs:state.settings.timeoutMs});text('system-tool-status','INFRASTRUCTURE // COMPLETE');text('system-tool-result',safeJson(d))}catch(e){text('system-tool-status','INFRASTRUCTURE // FAILED');text('system-tool-result','ERROR\n'+e.message)}};
   function domainState(ok,na=false){return na?['NOT RETURNED','domain-state-na']:ok?['PASS','domain-state-pass']:['NOT RETURNED','domain-state-na']}
@@ -488,13 +581,13 @@ Content-Type: text/html
     const close=e.target.closest?.('[data-close-drawer]');if(close){closeDrawer();return}
     const li=e.target.closest?.('[data-link-index]');if(li&&state.currentScan){const item=arr(state.currentScan.tracking?.links)[Number(li.dataset.linkIndex)];if(item)linkInvestigation(item,Number(li.dataset.linkIndex));return}
     const lu=e.target.closest?.('[data-link-url]');if(lu&&state.currentScan){const item=arr(state.currentScan.tracking?.links).find(x=>x.url===lu.dataset.linkUrl);if(item)linkInvestigation(item,arr(state.currentScan.tracking?.links).indexOf(item));return}
-    const lt=e.target.closest?.('[data-link-test-url]');if(lt){const u=lt.dataset.linkTestUrl;try{notify('TESTING SELECTED URL...');const r=await api('/api/link-test',{url:u,timeoutMs:state.settings.timeoutMs,maxRedirects:state.settings.maxRedirects});openDrawer('LINK TEST RESULT',pre(r))}catch(x){notify('LINK TEST FAILED: '+x.message,false)}return}
+    const lt=e.target.closest?.('[data-link-test-url]');if(lt&&confirm('This request may record a click. Continue?')){const u=lt.dataset.linkTestUrl;try{notify('TESTING SELECTED URL...');const r=await api('/api/link-test',{url:u,timeoutMs:state.settings.timeoutMs,maxRedirects:state.settings.maxRedirects});openDrawer('LINK TEST RESULT',pre(r))}catch(x){notify('LINK TEST FAILED: '+x.message,false)}return}
     const ii=e.target.closest?.('[data-image-index]');if(ii&&state.currentScan){const im=arr(state.currentScan.tracking?.images)[Number(ii.dataset.imageIndex)];if(im)imageInvestigation(im,Number(ii.dataset.imageIndex));return}
     const ie=e.target.closest?.('[data-image-evidence]');if(ie&&state.currentScan){const im=arr(state.currentScan.tracking?.images)[Number(ie.dataset.imageEvidence)];if(im)imageInvestigation(im,Number(ie.dataset.imageEvidence));return}
-    const it=e.target.closest?.('[data-image-test]');if(it&&state.currentScan){const im=state.drawer?.image||arr(state.currentScan.tracking?.images)[Number(it.dataset.imageTest)];if(im){try{notify('TESTING SELECTED IMAGE...');const r=await api('/api/link-test',{url:im.url,timeoutMs:state.settings.timeoutMs,maxRedirects:2});openDrawer('IMAGE TEST RESULT',pre(r))}catch(x){notify('IMAGE TEST FAILED: '+x.message,false)}}return}
+    const it=e.target.closest?.('[data-image-test]');if(it&&state.currentScan&&confirm('Testing this image may register an open. Continue?')){const im=arr(state.currentScan.tracking?.images)[Number(it.dataset.imageTest)];if(im){try{notify('TESTING SELECTED IMAGE...');const r=await api('/api/link-test',{url:im.url,timeoutMs:state.settings.timeoutMs,maxRedirects:2});openDrawer('IMAGE TEST RESULT',pre(r))}catch(x){notify('IMAGE TEST FAILED: '+x.message,false)}}return}
     const ds=e.target.closest?.('[data-domain-name],[data-image-domain]');if(ds){const domain=ds.dataset.domainName||ds.dataset.imageDomain||'';if(domain){const modal=$('domain-hyper-modal');if(modal){modal.classList.remove('hidden');const input=$('domain-hyper-input');if(input)input.value=domain;window.runDomainHyperView()}}return}
     const src=e.target.closest?.('[data-image-source]');if(src&&state.currentScan){const im=arr(state.currentScan.tracking?.images)[Number(src.dataset.imageSource)];if(im)openDrawer('IMAGE SOURCE',pre({url:im.url,originalHtml:im.originalHtml}))}
-    const open=e.target.closest?.('[data-drawer-open-url]');if(open&&state.drawer?.item){if(state.drawer.unsub){if(!confirm('This may unsubscribe the recipient. Open this URL intentionally?'))return}window.open(state.drawer.item.url,'_blank','noopener,noreferrer');return}
+    const open=e.target.closest?.('[data-drawer-open-url]');if(open&&state.drawer?.item){if(state.drawer.unsub){if(!confirm('This may unsubscribe the recipient. Open this URL intentionally?'))return}window.openEvidenceUrl(state.drawer.item.url);return}
     const copy=e.target.closest?.('[data-drawer-copy]');if(copy&&state.drawer?.item){copyValue(state.drawer.item.url);return}
     const test=e.target.closest?.('[data-drawer-test]');if(test&&state.drawer?.item){if(state.drawer.unsub&&!confirm('This is an unsubscribe URL. Test it intentionally?'))return;try{notify('TESTING SELECTED URL...');const r=await api('/api/link-test',{url:state.drawer.item.url,confirmUnsubscribe:state.drawer.unsub,timeoutMs:state.settings.timeoutMs,maxRedirects:state.settings.maxRedirects});openDrawer('RETEST RESULT',pre(r))}catch(x){notify('RETEST FAILED: '+x.message,false)}return}
     const dd=e.target.closest?.('[data-drawer-domain]');if(dd){const domain=state.drawer?.item?domainOfClient(state.drawer.item.url):state.drawer?.image?.domain;if(domain){$('domain-hyper-modal')?.classList.remove('hidden');if($('domain-hyper-input'))$('domain-hyper-input').value=domain;window.runDomainHyperView()}return}
@@ -545,13 +638,18 @@ Content-Type: text/html
     }).catch(()=>text('tool-state','Unavailable'));
 
     getApi('/api/capabilities').then(c=>{
+      if(c.historyStorage==='Temporary memory'){
+        const notice=document.createElement('div');notice.className='storage-alert';notice.setAttribute('role','status');
+        notice.textContent='Temporary workspace · PostgreSQL is not configured. Export reports before a restart. Reports and preferences will be lost.';
+        document.querySelector('main').prepend(notice);
+      }
       text('history-storage',['PostgreSQL','SQLite'].includes(c.historyStorage)?c.historyStorage+' · latest 50 scans':'Temporary · export before restart');if(c.tools?.terminal===false){
         const tools=$('v31-operations-console').querySelectorAll('button[onclick*="runTerminalEvidence"]');
         tools.forEach(b=>{b.disabled=true;b.title='Requires the Windows desktop server';b.style.opacity='.55'});
         text('terminal-heading','TERMINAL · WINDOWS ONLY · UNAVAILABLE ON THIS SERVER');
       }
     }).catch(()=>notify('Tool availability unknown',false));
-    loadSettings();resetEvidenceView();window.switchTab(location.hash==='#issues'?'issues':'dashboard');window.switchAIMode('chat');document.querySelectorAll('button:not([type])').forEach(b=>b.type='button');health();refreshForensicsDashboard();setInterval(health,10000);setInterval(refreshForensicsDashboard,15000);renderInventory(null);notify(`EMAILGUARD V${VERSION} READY — API SELF-CHECK ENABLED`);
+    loadSettings();resetEvidenceView();window.switchTab(location.hash.slice(1)||sessionStorage.getItem(scope+'.tab')||'dashboard');window.switchAIMode('chat');document.querySelectorAll('button:not([type])').forEach(b=>b.type='button');health();refreshForensicsDashboard();setInterval(health,10000);setInterval(refreshForensicsDashboard,15000);renderInventory(null);notify(`EMAILGUARD V${VERSION} READY — API SELF-CHECK ENABLED`);
     const scanId=localStorage.getItem(restoreKey);
     if(scanId&&state.settings.autosave){
       try{

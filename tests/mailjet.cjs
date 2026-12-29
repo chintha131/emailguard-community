@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict');
+const create=require('../lib/mailjet');
+(async()=>{
+ const env={MJ_APIKEY_PUBLIC:'fixture',MJ_APIKEY_PRIVATE:'fixture',MAILJET_HOOK_SECRET:'a'.repeat(32)};
+ assert.equal(create(null,{}).status(),'NOT_CONFIGURED');
+ const db={query:async(sql,args)=>{if(args)assert.equal(args[0][0],args[0][1])}};
+ const m=create(db,env,async url=>{assert.ok(url.endsWith('SourceID=12'));return {ok:true,json:async()=>({Data:[{MessageOpenedCount:0,MessageSentCount:15,private:'hidden'}]})}});
+ assert.deepEqual((await m.sync('connect','12')).stats,{MessageSentCount:15,MessageOpenedCount:0});
+ assert.equal(m.status(),'CONNECTED');
+ assert.equal((await m.sync('disconnect')).status,'PAUSED');
+ assert.equal((await m.sync('sync')).status,'PAUSED');
+ assert.equal((await m.sync('connect','12')).status,'CONNECTED');
+ assert.equal(await m.hook('',()=>[]),401);
+ const header='Basic '+Buffer.from('mailjet:'+env.MAILJET_HOOK_SECRET).toString('base64');
+ assert.equal(await m.hook(header,()=>[]),400);
+ const e={event:'click',time:123,Message_GUID:'example'};
+ assert.equal(await m.hook(header,()=>[e,e]),200);
+ const limited=create(null,env,async()=>({status:429,ok:false}));
+ assert.equal((await limited.sync('sync')).status,'UNVERIFIED');
+ assert.match((await limited.sync('sync')).error,/Rate limited/);
+ console.log('Mailjet adapter fixtures passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -68,6 +68,13 @@ async function main(){
   const sample='From: sender@example.com\r\nSubject: $0 down housing offer\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary="egtest"\r\n\r\n--egtest\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<p>Caf=C3=A9; $0 down government-owned homes.</p><a href="https://click.example.test/l/opaque-token">View offer</a><a href="mailto:info@example.test">email</a><img src="https://click.example.test/o/id?image=.gif" width="10" height="1">\r\n--egtest--';
   const historyBefore=(await request('GET','/api/forensics-dashboard')).json;
   await request('POST','/api/campaign/scan',{rawEmail:sample,selfTest:true,live:false});
+  const related=['From: A <a@example.test>','Subject: =?UTF-8?Q?Test_=E2=9C=93?=','Content-Type: multipart/related; boundary="abc"','','--abc','Content-Type: text/html','','<img src="cid:logo">' + '<img width="1" height="1" src="https://assets.example/oo/123">'.repeat(2) + '<a href="https://assets.example/lnk/token">link</a><a href="https://assets.example/r12345abc">redirect</a>','--abc','Content-Type: image/gif','Content-ID: <logo>','Content-Transfer-Encoding: base64','','R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==','--abc--'].join('\r\n');
+  const fixture=(await request('POST','/api/campaign/scan',{rawEmail:related,selfTest:true,live:false})).json.data;
+  add('CID image resolved',fixture?.tracking.images[0]?.preview?.startsWith('data:image/gif;base64,R0lG'));
+  add('Distinct pixels and total references',fixture?.tracking.pixels.length===1&&fixture?.summary.imageOccurrences===3&&fixture.tracking.images.length===2);
+  add('Both redirect candidates detected',fixture?.tracking.trackingLinks.length===2);
+  add('Encoded subject decoded',fixture?.message.subject==='Test ✓');
+  add('No live image checks for offline scans',fixture?.diagnostics.imageChecks.length===0&&fixture?.diagnostics.trackingChecks.length===0);
   const historyAfter=(await request('GET','/api/forensics-dashboard')).json;
   add('Self-test leaves campaign metrics unchanged',!!historyBefore.metrics&&JSON.stringify(historyBefore.metrics)===JSON.stringify(historyAfter.metrics));
   const analyzed=await request('POST','/api/campaign/scan',{rawEmail:sample});const ad=analyzed.json?.data;

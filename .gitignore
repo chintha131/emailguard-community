@@ -14,3 +14,7 @@ node_modules/
 exports/
 coverage/
 !qa/*.csv
+
+qa/screenshots/
+qa/actions-results.json
+reports*.json

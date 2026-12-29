@@ -235,7 +235,7 @@
                  <label for="test-recipient-input">Test recipient (optional)</label><input type="text" id="test-recipient-input" class="w-full bg-[#0d1218] border border-slate-700 p-1.5 text-[10px] text-cyan-300 font-mono focus:border-amber-500 focus:outline-none" placeholder="TEST RECIPIENT / SEED MAILBOX (OPTIONAL)" />
                  <label class="flex items-center gap-2 p-1.5 border border-slate-700 bg-[#0d1218] text-[9.5px] text-slate-400">
                    <input id="live-diagnostics-input" type="checkbox" class="accent-amber-500" />
-                   Live DNS / HTTP / TLS · May trigger tracking
+                   Live DNS · Ask before testing email URLs
                  </label>
                </div>
                <div class="flex gap-1.5 mt-1.5">
@@ -330,7 +330,7 @@
           <div id="stage04-body" class="space-y-2 text-[10px] font-mono bg-[#05080b] p-2 border border-slate-800 rounded">
             <div id="stage04-summary"></div>
             <div class="border-t border-slate-800 pt-2">
-              <div class="text-slate-400 font-bold mb-1">IMAGE / ASSET VISUAL CHECK</div>
+              <div class="text-slate-400 font-bold mb-1">Image gallery · External images load on request</div>
               <div id="stage04-images" class="image-grid"></div>
             </div>
             <div class="border-t border-slate-800 pt-2">
@@ -751,7 +751,7 @@ async function v31RecordWarmup(){
 }
 async function v31LoadWarmup(){const r=await fetch('/api/warmup/monitor',{headers:{'Accept':'application/json'}});const d=await r.json();document.getElementById('v31-warmup-result').textContent=JSON.stringify(d.ok?d.data:d,null,2)}
 </script>
-<script defer src="/icons.js"></script><script defer src="/assets/read-excel-file.min.js"></script><script defer src="/studio.js"></script><script src="./client.js?v=nocturne2" defer></script>
+<script defer src="/icons.js"></script><script defer src="/assets/read-excel-file.min.js"></script><script defer src="/studio.js"></script><script src="./client.js?v=gallery1" defer></script>
 </body>
 </html>
 

@@ -1,5 +1,8 @@
 # EmailGuard Community
 
+See [Quick start](RUN_FIRST.txt), [test coverage](TEST-REPORT.md) and [deployment notes](TEST-REPORT.md#deployment).
+
+
 [![EmailGuard checks](https://github.com/chintha131/emailguard-community/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/chintha131/emailguard-community/actions/workflows/check.yml)
 
 Investigate a delivery problem by comparing what each mail server reported. EmailGuard shows the domains behind SPF, DKIM and DMARC results, traces changes after forwarding, and highlights tracking links and pixels.
@@ -65,7 +68,7 @@ This is a limited header parser. It does not establish receiver trust, calculate
 
 Use Node 24 and `npm ci --ignore-scripts`. History is scoped to the authenticated account. On Node 24 local installs, SQLite stores reports and saved preferences beside the account store. Render without PostgreSQL and memory mode clear server reports on restart. For persistent storage set EMAILGUARD_DATABASE_URL in the server environment to a private PostgreSQL connection string and install dependencies before starting. The app creates eg_history and retains the most recent 50 scan reports per account. Reports may contain sensitive email content. Use only an authorized database, limit access and use encrypted connections across networks. Run one server instance. Audit events, warmup observations and sessions remain in memory. Browser restore stores only a selected scan ID.
 
-Batch verification accepts 500 unique entries. Pause takes effect after the current group of up to eight. Stop cancels the browser request, while server DNS checks already started may finish. Retry targets temporary DNS or request failures. No MX, null MX and transient errors are distinct. Mailbox existence is not inferred. Export Excel XML or CSV, and download UTC daily totals for retained reports. AI Labs uses local rules and canvas rendering. No sending, external AI, background scheduler or provider account access is enabled.
+Batch verification accepts 500 unique entries. Pause takes effect after the current group of up to eight. Stop cancels the browser request, while server DNS checks already started may finish. Retry targets temporary DNS or request failures. No MX, null MX and transient errors are distinct. Mailbox existence is not inferred. Export Excel XML or CSV, and download UTC daily totals for retained reports. AI Labs uses local rules and canvas rendering. Mailjet reporting requires server credentials. No email sending or external AI is enabled.
 
 ## Verification
 

@@ -17,6 +17,9 @@ const history=make('section','panel-border hidden');history.id='view-history';q(
 const orig=switchTab;
 const crumb=make('strong','crumb');
 window.switchTab=t=>{
+ if(!Object.hasOwn(titles,t))t='dashboard';
+ sessionStorage.setItem(scope+'.tab',t);
+ if(location.hash && location.hash!=='#'+t)window.history.replaceState(null,'','#'+t);
  orig(t);crumb.textContent=titles[t];body.classList.remove('open');scrollTo(0,0);
  if(t==='history')refreshForensicsDashboard();
 };
@@ -34,6 +37,43 @@ const result=f=>jump('#v30-output',f);
 group('Overview',old(0,'Dashboard','layout-dashboard'),btn('Recent activity',()=>jump('#forensics-activity'),'activity'));
 const hb=btn('Scan history',()=>switchTab('history'),'history');hb.id='nav-history';
 group('Email analysis',old(1,titles.scanner,'scan-line'),old(2,titles.bulk,'users'),hb);
+function showEvidence(id){
+  switchTab('scanner');
+  const target=$(id);
+  for(let p=target;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+  target.scrollIntoView({block:'center'});
+  if(!state.currentScan)notify('Run a scan or load a report from history first.');
+}
+group('Tracking',btn('Image gallery',()=>showEvidence('stage04-body'),'mail'),btn('Link analysis',()=>showEvidence('stage05-body'),'globe'),btn('Email authentication',()=>showEvidence('stage03-body'),'shield-check'));
+if(user.role==='admin'){
+ const panel=make('dialog','panel-border','<h2>Mailjet delivery reports</h2><p>Provider counters describe message activity. Automated opens and clicks can be included.</p><label>Campaign ID (optional) <input inputmode="numeric" placeholder="All campaigns"></label><div role="status"></div><div class="mj-results"></div>');
+ body.append(panel);
+ const input=panel.querySelector('input'),status=panel.querySelector('[role=status]'),results=panel.querySelector('.mj-results');
+ const auto=make('input');auto.type='checkbox';
+ const label=make('label');label.append(auto,' Refresh every 5 minutes while open');
+ let timer,busy=false;
+ async function sync(action){
+   if(busy)return;
+   busy=true;status.textContent='Checking Mailjet…';results.replaceChildren();
+   try{
+     const data=await api('/api/admin/mailjet',{action,campaign:input.value.trim()});
+     status.textContent=[data.status.replaceAll('_',' '),data.error,data.lastSync?'Last sync '+dateLabel(data.lastSync):'No successful sync this session','Webhook · '+data.webhook].filter(Boolean).join(' · ');
+     const row=(name,value)=>{const el=make('div','mj-row');el.append(name,make('strong','',esc(String(value))));results.append(el)};
+     if(data.stats){
+       row('Lifetime totals',data.campaign?'Campaign '+data.campaign:'API key');
+       if(!Object.keys(data.stats).length)results.append('No counters returned.');
+       for(const [k,v] of Object.entries(data.stats))row(k.replace('Count','').replace(/([a-z])([A-Z])/g,'$1 $2'),v);
+     }
+     for(const e of data.events||[])row('Webhook · '+e.kind+' · '+dateLabel(e.latest),e.received);
+     refreshForensicsDashboard();
+   }catch(err){status.textContent=err.message}
+   finally{busy=false}
+ }
+ auto.onchange=()=>{clearInterval(timer);if(auto.checked)timer=setInterval(()=>{if(panel.open&&!document.hidden)sync('sync')},300000)};
+ panel.onclose=()=>{clearInterval(timer);auto.checked=false};
+ panel.append(bar(btn('Test / reconnect',()=>sync('connect')),btn('Refresh',()=>sync('sync')),btn('Disconnect',()=>{auto.checked=false;auto.onchange();return sync('disconnect')}),btn('Close',()=>panel.close())),label,make('p','','Disconnect pauses API reads until reconnect or server restart. Remove the server keys to revoke access. Webhook delivery is managed separately.'));
+ group('Delivery',btn('Mailjet integration',()=>{panel.showModal();return sync('status')},'mail'));
+}
 group('Investigation',old(3,titles.issues,'triangle-alert'),btn('Evidence graph',()=>result(v30Graph),'chart-bar'),btn('Compare campaigns',()=>jump('.forensics-control-grid'),'copy'));
 buttons[3].append(badge);
 group('AI intelligence',old(4,'AI Labs','brain'),...['Advisor','Copy evaluator','Text banner','Redacted summary'].map((s,i)=>btn(s,()=>{switchTab('ai');switchAIMode(['chat','copy','banner','repair'][i])},['mail','copy','chart-bar','shield-check'][i])));

@@ -21,6 +21,7 @@ try{for(const line of fs.readFileSync(path.join(ROOT,'.env'),'utf8').split(/\r?\
 const auth=createAuth({onOtp:({phone,code})=>console.log(`[DEV OTP] Phone ending ${phone.slice(-4)}: ${code}`)});
 const emailCode=require('./lib/email-code')({session:auth.startSession});
 const workspaces=require('./lib/workspaces');
+const mailjet=require('./lib/mailjet')(workspaces.pool);
 const {classify}=require('./lib/mail-route');
 
 const JSON_LIMIT = 4 * 1024 * 1024;
@@ -49,7 +50,7 @@ function isWithin(root,file){const rel=path.relative(root,file);return rel===''|
 function safeUrl(v) {
   try {
     const u = new URL(String(v).trim());
-    if (!/^https?:$/.test(u.protocol)) return null;
+    if (u.username || u.password || !/^https?:$/.test(u.protocol)) return null;
     return u;
   } catch { return null; }
 }
@@ -62,11 +63,11 @@ function isPrivateIp(ip) {
     const p = ip.split('.').map(Number);
     return p[0]===10 || p[0]===127 || (p[0]===169&&p[1]===254) ||
       (p[0]===192&&p[1]===168) || (p[0]===172&&p[1]>=16&&p[1]<=31) ||
-      p[0]===0 || p[0]>=224;
+      (p[0]===100&&p[1]>=64&&p[1]<=127) || (p[0]===198&&[18,19].includes(p[1])) || p[0]===0 || p[0]>=224;
   }
   if (net.isIPv6(ip)) {
     const x = ip.toLowerCase();
-    return x === '::1' || x.startsWith('fc') || x.startsWith('fd') ||
+    return !/^[23][0-9a-f]{3}:/.test(x) || x.startsWith('2002:') || x === '::1' || x.startsWith('fc') || x.startsWith('fd') ||
       x.startsWith('fe80:') || x === '::';
   }
   return true;
@@ -83,6 +84,36 @@ async function publicHost(host) {
   return records;
 }
 
+function pinnedLookup(records){
+  return (_,options,done)=>options.all?done(null,records):done(null,records[0].address,records[0].family);
+}
+async function servePreview(res,raw){
+  const url=safeUrl(raw);
+  if(!url||url.protocol!=='https:'||url.port)return json(res,400,{error:'Preview requires a public HTTPS image on port 443.'});
+  let records;
+  try{records=await publicHost(url.hostname)}catch{return json(res,403,{error:'Image host is unavailable or blocked.'})}
+  const fail=(code,error)=>{if(!res.headersSent&&!res.destroyed)json(res,code,{error})};
+  const request=https.get(url,{agent:false,lookup:pinnedLookup(records),signal:AbortSignal.timeout(10000),headers:{Accept:'image/png,image/jpeg,image/gif,image/webp,image/avif'}},stream=>{
+    const type=(stream.headers['content-type']||'').split(';')[0].trim().toLowerCase();
+    if(stream.statusCode!==200||!/^image\/(png|jpeg|gif|webp|avif)$/.test(type)){
+      fail(415,'The source redirected or did not return a supported image.');stream.destroy();return;
+    }
+    const chunks=[];let size=0;
+    stream.on('data',chunk=>{
+      size+=chunk.length;
+      if(size>2*1024*1024){fail(413,'Image exceeds 2 MiB.');stream.destroy();return}
+      chunks.push(chunk);
+    });
+    stream.on('error',()=>fail(502,'Image transfer interrupted.'));
+    stream.on('end',()=>{
+      if(res.headersSent||res.destroyed)return;
+      res.writeHead(200,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store','Content-Security-Policy':"default-src 'none'; sandbox"});
+      res.end(Buffer.concat(chunks));
+    });
+  });
+  request.on('error',()=>fail(502,'Image unavailable or timed out.'));
+  res.on('close',()=>request.destroy());
+}
 function decodeQp(s) {
   const bytes=[];
   const input=String(s).replace(/=\r?\n/g,'');
@@ -167,6 +198,8 @@ function parseMimeTree(raw, depth=0, limit=500){
   const enc=headers['content-transfer-encoding']||'';
   const decoded=decodeMimePart(hb.body,enc);
   const node={type:ct.value||'application/octet-stream',headers,parts:[],body:'',encoding:enc,filename:'',disposition:headers['content-disposition']||'',contentId:headers['content-id']||''};
+  if(/^image\/(png|gif|webp|jpeg|avif)$/i.test(node.type)&&/^base64$/i.test(enc)&&node.contentId)
+    node.preview='data:'+node.type+';base64,'+hb.body.replace(/\s/g,'');
   const fn=(headers['content-disposition']||'').match(/filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i) || (headers['content-type']||'').match(/name\s*=\s*(?:"([^"]+)"|([^;\s]+))/i);
   node.filename=fn?.[1]||fn?.[2]||'';
   if(ct.value.startsWith('multipart/') && ct.params.boundary){
@@ -201,9 +234,9 @@ function extractUrls(html, text) {
   const out = [];
   const add = (raw, kind, label='') => {
     if (/^mailto:/i.test(String(raw||'').trim())) return;
-    const u = absUrl(raw);
+    const u = absUrl(String(raw).replace(/&amp;/gi,'&'));
     if (u) out.push({url:u, kind, label:String(label||'').replace(/\s+/g,' ').trim()});
-    else if (/^https?:/i.test(String(raw||'').trim())) out.push({url:String(raw).trim(), kind, label, malformed:true});
+    else if (kind==='anchor'&&!/^(?:tel:|#)/i.test(String(raw).trim()) || /^https?:/i.test(String(raw||'').trim())) out.push({url:String(raw).trim(), kind, label, malformed:true});
   };
   for (const m of String(html||'').matchAll(/<a\b[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi)) {
     const raw = m[1] ?? m[2] ?? m[3] ?? '';
@@ -225,15 +258,16 @@ function extractImages(html) {
     const width=(attrs.match(/\bwidth\s*=\s*["']?(\d+)/i)||[])[1]||'';
     const height=(attrs.match(/\bheight\s*=\s*["']?(\d+)/i)||[])[1]||'';
     const alt=(attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i)||[])[1] ?? (attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i)||[])[2] ?? '';
-    const u=absUrl(src);
+    const u=absUrl(src.replace(/&amp;/gi,'&'));
     const lower=String(src).toLowerCase();
-    const pathSignal=/(?:\/m\/o(?:\/|$)|\/open(?:\/|\.|\?|$)|\/pixel(?:\/|\.|\?|$)|\/track(?:ing)?(?:\/|\.|\?|$)|\/beacon(?:\/|\.|\?|$)|\/o\/)/i.test(src);
+    const pathSignal=/\/oo\//i.test(u?new URL(u).pathname:'') || /(?:\/m\/o(?:\/|$)|\/open(?:\/|\.|\?|$)|\/pixel(?:\/|\.|\?|$)|\/track(?:ing)?(?:\/|\.|\?|$)|\/beacon(?:\/|\.|\?|$)|\/o\/)/i.test(src);
     const fileSignal=/(?:^|[\\/?])(open|pixel|beacon|tracking)[^\\/?]*\.(?:gif|png|jpg|jpeg|webp)(?:\?|$)/i.test(src) || /[?&](?:image|format)=\.(?:gif|png)(?:&|$)/i.test(src);
     const paramSignal=/(?:^|[?&])(?:open|pixel|tracking|track|tid|send_id|message_id|recipient_id|campaign_id|edata)=/i.test(src);
     const w=Number(width),h=Number(height);
     const tiny=(width==='1'&&height==='1') || (width==='0'&&height==='0');
     const tinyDimension=(w>0&&h>0&&Math.min(w,h)<=2&&w*h<=100);
-    const score=(tiny?3:tinyDimension?2:0)+(pathSignal?3:0)+(fileSignal?2:0)+(paramSignal?1:0);
+    const hidden=/display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:[;\s'"]|$)/i.test(attrs);
+    const score=(hidden?1:0)+(tiny?3:tinyDimension?2:0)+(pathSignal?3:0)+(fileSignal?2:0)+(paramSignal?1:0);
     let classification='NORMAL IMAGE';
     if(score>=5) classification='TRACKING PIXEL';
     else if(score>=3) classification='POSSIBLE TRACKING PIXEL';
@@ -242,7 +276,7 @@ function extractImages(html) {
     imgs.push({
       id:`img-${++index}`,url:u||src,source:/^cid:/i.test(src)?'cid':'remote',alt,width,height,
       originalHtml,classification,confidence:score>=5?'HIGH':score>=3?'MEDIUM':score?'LOW':'NONE',signalScore:score,
-      signals:{tiny,tinyDimension,pathSignal,fileSignal,paramSignal},
+      signals:{hidden,tiny,tinyDimension,pathSignal,fileSignal,paramSignal},
       domain:u?domainOf(u):'',
       https:u?new URL(u).protocol==='https:':false,
       isPixel:score>=3,
@@ -254,15 +288,18 @@ function extractImages(html) {
 }
 function classifyTracking(u) {
   const s=String(u||'').toLowerCase();
-  return /\/(?:m\/c|click|track|tracking|redirect|r|l)(?:\/|\?|$)/i.test(s) || /(?:^|[?&])(?:utm_|click|tracking|trackid|campaign_id|recipient_id|send_id|message_id|edata)=/i.test(s);
+  const parsed=safeUrl(u);
+  if(!parsed)return false;
+  if(/\/(?:lnk\/[^/]+|r[a-z0-9_-]{8,})(?:\/|$)/i.test(parsed.pathname))return true;
+  return /\/(?:m\/c|click|track|tracking|redirect|r|l)(?:\/|\?|$)/i.test(parsed.pathname) || /(?:^|[?&])(?:utm_[a-z0-9_]+|click|tracking|trackid|campaign_id|recipient_id|send_id|message_id|edata)=/i.test(s);
 }
 function linkType(item, unsubUrls=[]) {
   const u=String(item.url||''); const l=String(item.label||''); const s=(u+' '+l).toLowerCase();
   if(unsubUrls.some(x=>x.toLowerCase()===u.toLowerCase()) || /unsubscribe|optout|opt-out|manage.?preferences|email.?preferences/.test(s)) return 'UNSUBSCRIBE';
   if(item.kind==='image') return 'IMAGE LINK';
   if(/facebook|instagram|linkedin|twitter|x\.com|youtube|tiktok/.test(s)) return 'SOCIAL';
-  if(/aff|affiliate|ref=|referral|commission/.test(s)) return 'AFFILIATE';
-  if(classifyTracking(u)) return 'TRACKING';
+  if(/(?:[?&](?:aff|ref|affiliate)=|\b(?:affiliate|referral|commission)\b)/.test(s)) return 'AFFILIATE';
+  if(!item.malformed&&classifyTracking(u)) return 'TRACKING';
   if(/cta|click|learn more|get started|view|shop|apply|register|contact|sign up/.test(s)) return 'CTA';
   return 'NORMAL';
 }
@@ -301,7 +338,7 @@ async function httpProbe(url, opts={}) {
     const hopStarted=Date.now();
     const r=await new Promise(resolve=>{
       const mod=cu.protocol==='https:'?https:http;
-      const req=mod.request(cu,{method:'GET',headers:{'User-Agent':'EmailGuard/31.2030.6 diagnostics','Accept':'*/*','Accept-Encoding':'identity'},timeout:timeoutMs},res=>{
+      const req=mod.request(cu,{agent:false,lookup:pinnedLookup(resolved),method:'GET',headers:{'User-Agent':'EmailGuard/31.2030.6 diagnostics','Accept':'*/*','Accept-Encoding':'identity'},timeout:timeoutMs},res=>{
         const chunks=[];let size=0;res.on('data',c=>{if(size<16384){chunks.push(c);size+=c.length;}});
         res.on('end',()=>resolve({statusCode:res.statusCode||0,statusMessage:res.statusMessage||'',headers:res.headers,body:Buffer.concat(chunks).toString('utf8')}));
       });
@@ -317,10 +354,10 @@ async function httpProbe(url, opts={}) {
 }
 
 async function tlsProbe(host, port=443, timeoutMs=8000) {
-  try { await publicHost(host); } catch(e) { return {status:'FAIL',error:e.message}; }
+  let records;try { records=await publicHost(host); } catch(e) { return {status:'FAIL',error:e.message}; }
   return await new Promise(resolve=>{
     const started=Date.now();
-    const s=tls.connect({host,port,servername:host,rejectUnauthorized:false},()=>{
+    const s=tls.connect({host,port,lookup:pinnedLookup(records),servername:host,rejectUnauthorized:false},()=>{
       const cert=s.getPeerCertificate(true);
       const authorized=s.authorized;
       const protocol=s.getProtocol();
@@ -399,16 +436,44 @@ function authFrom(headers) {
   }
   return result;
 }
+function decodeSubject(value){
+  return value.replace(/(\?=)\s+(?==\?)/g,'$1').replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi,(original,charset,mode,payload)=>{
+    try {
+      const bytes=mode.toLowerCase()==='b'?Buffer.from(payload,'base64'):
+        Buffer.from(payload.replace(/_/g,' ').replace(/=([\da-f]{2})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16))),'latin1');
+      return new TextDecoder(charset,{fatal:true}).decode(bytes);
+    } catch {return original}
+  });
+}
+function imageInventory(html,flat){
+  const byUrl=new Map(), embedded=new Map();
+  for(const part of [...flat.inlineImages,...flat.attachments]){
+    if(part.contentId && part.preview) embedded.set(part.contentId.replace(/[<>]/g,''),part.preview);
+  }
+  for(const image of extractImages(html)){
+    const prior=byUrl.get(image.url);
+    if(prior){
+      prior.occurrences++;
+      if(image.signalScore>prior.signalScore) Object.assign(prior,image,{occurrences:prior.occurrences});
+    } else byUrl.set(image.url,{...image,occurrences:1});
+  }
+  const output=[...byUrl.values()];
+  for(const im of output){
+    if(/^cid:/i.test(im.url)) im.preview=embedded.get(im.url.slice(4));
+    if(/^data:/i.test(im.url)) im.source='embedded';
+  }
+  return output;
+}
 function parseEmail(raw) {
   const {headers:headerText}=splitHeaderBody(raw);
   const headers=headerMap(headerText);
   const bodies=extractBodies(raw,headers);
   const rawUrls=extractUrls(bodies.html,bodies.text);
-  const images=extractImages(bodies.html);
+  const images=imageInventory(bodies.html,bodies.flat);
   const unsub=unsubscribeEvidence(headers,bodies.html,bodies.text,rawUrls.filter(x=>x.kind==='anchor'));
   const unsubUrls=unsub.links.map(x=>String(x.url||''));
   const links=rawUrls.map(x=>({...x,type:linkType(x,unsubUrls)}));
-  const anchors=links.filter(x=>x.kind==='anchor');
+  const anchors=links.filter(x=>x.kind==='anchor'&&!x.malformed);
   const imageLinks=links.filter(x=>x.kind==='image');
   const trackingLinks=unique(links.filter(x=>x.type==='TRACKING').map(x=>x.url));
   const malformed=links.filter(x=>x.malformed);
@@ -417,7 +482,7 @@ function parseEmail(raw) {
   const from=headers.from||'', to=headers.to||'';
   const messageId=headers['message-id']||'';
   return {
-    message:{from,to,replyTo:headers['reply-to']||'',returnPath:headers['return-path']||'',subject:headers.subject||'',date:headers.date||'',messageId},
+    message:{from,to,replyTo:headers['reply-to']||'',returnPath:headers['return-path']||'',subject:decodeSubject(headers.subject||''),date:headers.date||'',messageId},
     authentication:auth,
     mime:{textPresent:!!bodies.text,htmlPresent:!!bodies.html,attachments:bodies.flat.attachments.map(x=>({filename:x.filename,type:x.type,disposition:x.disposition})),inlineImages:bodies.flat.inlineImages.map(x=>({contentId:x.contentId,type:x.type,filename:x.filename})),contentType:parseContentType(headers['content-type']),tree:bodies.tree,parserStatus:(bodies.html||bodies.text)?'PARSED':'NO_BODY',parserWarnings:[],parserErrors:[]},
     content:{hrefs:anchors.map(x=>x.url),plainUrls:links.filter(x=>x.kind==='plain').map(x=>x.url),unsubscribe:unsub,
@@ -444,7 +509,7 @@ async function enrichUrl(url, timeoutMs, maxRedirects=8) {
   const tls=await tlsProbe(d,443,timeoutMs);
   const dnsData=await dnsRecords(d);
   const status=http.finalStatus||null;
-  const classification=status===200?'HEALTHY':status>=300&&status<400?'REDIRECTED':status===403||status===429?'BLOCKED':status===0?'UNKNOWN':status>=500?'BROKEN':'WARNING';
+  const classification=status===200?(tls?.status==='PASS'?'HEALTHY':'WARNING'):status>=300&&status<400?'REDIRECTED':status===403||status===429?'BLOCKED':status===0?'UNKNOWN':status>=500?'BROKEN':'WARNING';
   return {url,domain:d,http,tls,dns:dnsData,classification,cloudflare:/cloudflare/i.test(JSON.stringify(http.headers||{})) || /cloudflare/i.test(String(http.bodyPreview||'')),page:pageMeta(http.bodyPreview)};
 }
 async function compareEmailPayload(rawA, rawB) {
@@ -480,11 +545,11 @@ async function scan(raw, input,space) {
   const diag={trackingChecks:[],imageChecks:[],landingHttp:null,landingTls:null};
   const t=p.tracking;
   const actualTrackingUrl=t.trackingLinks[0]||'';
-  if (settings.live) {
+  if (settings.live && input.confirmTrackingRequests===true) {
     const trackingUrls=t.trackingLinks.slice(0,settings.maxTrackingUrls);
     diag.trackingChecks=await mapConcurrent(trackingUrls,6,async u=>enrichUrl(u,settings.timeoutMs,settings.maxRedirects).catch(e=>({url:u,classification:'UNKNOWN',error:e.message,http:{status:'FAIL',error:e.message}})));
     if(settings.verifyImages) {
-      const imageUrls=t.images.slice(0,settings.maxImages).filter(im=>/^https?:/i.test(im.url));
+      const imageUrls=t.images.filter(im=>!/(unsubscribe|opt[-_]?out|manage.?preferences)/i.test(im.url)).slice(0,settings.maxImages).filter(im=>/^https?:/i.test(im.url));
       diag.imageChecks=await mapConcurrent(imageUrls,6,async im=>enrichUrl(im.url,settings.timeoutMs,2).catch(e=>({url:im.url,classification:'UNKNOWN',error:e.message,http:{status:'FAIL',error:e.message}})));
     }
   }
@@ -492,22 +557,24 @@ async function scan(raw, input,space) {
   const firstCheck=diag.trackingChecks.find(x=>x.url===actualTrackingUrl);
   if(firstCheck?.http?.finalUrl) actualLanding=firstCheck.http.finalUrl;
   if (!actualLanding && input.expectedLandingUrl) actualLanding=input.expectedLandingUrl;
-  if (actualLanding && settings.live) {
+  if (actualLanding && settings.live && input.confirmTrackingRequests===true) {
     diag.landingHttp=await httpProbe(actualLanding,{timeoutMs:settings.timeoutMs,maxRedirects:settings.maxRedirects});
     diag.landingTls=await tlsProbe(domainOf(actualLanding),443,settings.timeoutMs);
   }
   const param=compareParams(input.expectedTrackingUrl,actualTrackingUrl);
   const finalParam=compareParams(input.expectedTrackingUrl,actualLanding);
   const issues=[];
+  if([diag.landingTls,...diag.trackingChecks.map(x=>x.tls)].some(x=>['FAIL','WARNING'].includes(x?.status)))
+    issues.push({severity:'WARNING',code:'TLS_ATTENTION',title:'A TLS check failed or reported a certificate warning'});
   const failTracking=diag.trackingChecks.filter(x=>x.http?.status==='FAIL');
   if(failTracking.length) issues.push({severity:'CRITICAL',code:'TRACKING_ENDPOINT_FAILED',title:`${failTracking.length} tracking endpoint(s) failed live HTTP verification`,evidence:failTracking});
-  const observedRedirects=t.trackingLinks.filter(u=>/\/l\//i.test(new URL(u).pathname));
+  const observedRedirects=t.trackingLinks.filter(u=>/\/(?:l\/|lnk\/|r[a-z0-9_-]{8,})/i.test(new URL(u).pathname)&&!diag.trackingChecks.some(x=>x.url===u));
   if(observedRedirects.length) issues.push({severity:'WARNING',code:'TRACKED_REDIRECT_LINK',title:'Email contains opaque campaign redirect link(s); the destination was not checked',evidence:observedRedirects.map(url=>({url,domain:domainOf(url)}))});
   const bodyText=(p._text+' '+p._html.replace(/<[^>]+>/g,' ')).replace(/&nbsp;|&#160;/gi,' ');
   const claimPhrases=[...bodyText.matchAll(/\$\s*0\s*down|government-owned homes|shockingly affordable|nearly any budget/gi)].map(m=>m[0]);
   if(claimPhrases.length) issues.push({severity:'WARNING',code:'UNVERIFIED_FINANCIAL_HOUSING_CLAIM',title:'Email promotes a high-value housing or financing claim that needs independent verification',evidence:{phrases:unique(claimPhrases),note:'Content indicators only; this scan does not verify the offer or label the message as fraud.'}});
   const possiblePixels=t.pixels.concat(t.possiblePixels).filter(x=>x.classification==='POSSIBLE TRACKING PIXEL');
-  if(possiblePixels.length) issues.push({severity:'INFO',code:'POSSIBLE_TRACKING_PIXEL',title:`${possiblePixels.length} image(s) have small dimensions consistent with possible open tracking`,evidence:possiblePixels.map(x=>({url:x.url,width:x.width,height:x.height,signals:x.signals}))});
+  if(possiblePixels.length) issues.push({severity:'INFO',code:'POSSIBLE_TRACKING_PIXEL',title:`${possiblePixels.length} image(s) show possible open tracking signals`,evidence:possiblePixels.map(x=>({url:x.url,width:x.width,height:x.height,signals:x.signals}))});
   const confirmedPixels=t.pixels.filter(x=>x.classification==='TRACKING PIXEL');
   if(confirmedPixels.length) issues.push({severity:'INFO',code:'TRACKING_PIXEL_DETECTED',title:`${confirmedPixels.length} image(s) contain multiple open-tracking indicators`,evidence:confirmedPixels.map(x=>({url:x.url,width:x.width,height:x.height,signals:x.signals}))});
   if(param.status==='MISMATCH') issues.push({severity:'WARNING',code:'TRACKING_PARAMETER_MISMATCH',title:'Expected client parameters do not match the detected tracking URL',evidence:param.differences});
@@ -524,7 +591,7 @@ async function scan(raw, input,space) {
     (diag.landingHttp?.status==='FAIL'?15:0)-
     (p._malformed.length?5:0)));
   const counts={all:p._links.length,tracking:p._links.filter(x=>x.type==='TRACKING').length,normal:p._links.filter(x=>x.type==='NORMAL').length,cta:p._links.filter(x=>x.type==='CTA').length,image:p._links.filter(x=>x.type==='IMAGE LINK').length,social:p._links.filter(x=>x.type==='SOCIAL').length,affiliate:p._links.filter(x=>x.type==='AFFILIATE').length,unsubscribe:p._links.filter(x=>x.type==='UNSUBSCRIBE').length,headerUnsubscribe:p.content.unsubscribe.links.filter(x=>x.source==='List-Unsubscribe').length,bodyUnsubscribe:p.content.unsubscribe.links.filter(x=>x.source==='body').length};
-  const summary={linksFound:p._anchors.length,urlReferencesFound:t.links.length,trackingUrlsFound:t.trackingLinks.length,imagesFound:t.images.length,pixelsFound:t.pixels.length,possiblePixelsFound:t.possiblePixels.length,unsubscribeFound:p.content.unsubscribe.count,malformedUrls:p._malformed.length,linkCounts:counts,liveChecks:!!settings.live,critical:issues.filter(x=>x.severity==='CRITICAL').length,warning:issues.filter(x=>x.severity==='WARNING').length,info:issues.filter(x=>x.severity==='INFO').length};
+  const summary={uniqueLinks:unique(p._anchors.map(x=>x.url)).length,imageOccurrences:t.images.reduce((n,x)=>n+x.occurrences,0),linksFound:p._anchors.length,urlReferencesFound:t.links.length,trackingUrlsFound:t.trackingLinks.length,imagesFound:t.images.length,pixelsFound:t.pixels.length,possiblePixelsFound:t.possiblePixels.length,unsubscribeFound:p.content.unsubscribe.count,malformedUrls:p._malformed.length,linkCounts:counts,liveChecks:!!settings.live,critical:issues.filter(x=>x.severity==='CRITICAL').length,warning:issues.filter(x=>x.severity==='WARNING').length,info:issues.filter(x=>x.severity==='INFO').length};
   if (settings.live) {
     const fromDomain=domainOf(p.message.from.match(/@([^>\s]+)/)?.[1]||'');
     if (fromDomain) {
@@ -540,12 +607,12 @@ async function scan(raw, input,space) {
   const components={
     authentication:[p.authentication.spf,p.authentication.dkim,p.authentication.dmarc].every(x=>x==='PASS')?100:'UNVERIFIED',
     dns:(p.authentication.dnsSPF==='PASS'||p.authentication.dnsDMARC==='PASS')?((p.authentication.dnsSPF==='PASS'?50:0)+(p.authentication.dnsDMARC==='PASS'?50:0)):'NOT_TESTED',
-    tracking:settings.live?(failTracking.length?0:100):'NOT_TESTED',
-    landing:diag.landingHttp?.status===200?100:(diag.landingHttp?'FAIL':'NOT_TESTED')
+    tracking:diag.trackingChecks.length?(failTracking.length?0:100):'NOT_TESTED',
+    landing:diag.landingHttp?.status==='PASS'?100:(diag.landingHttp?'FAIL':'NOT_TESTED')
   };
   const numeric=Object.values(components).filter(x=>typeof x==='number');
   const overall=numeric.length?Math.round(numeric.reduce((a,b)=>a+b,0)/numeric.length):'NOT_TESTED';
-  const status=issues.some(x=>x.severity==='CRITICAL')?'AT_RISK':issues.some(x=>x.severity==='WARNING')?'WARNING':overall==='NOT_TESTED'?'PARTIALLY_TESTED':overall>=80?'HEALTHY':overall>=50?'WARNING':'AT_RISK';
+  const status=issues.some(x=>x.severity==='CRITICAL')?'AT_RISK':issues.some(x=>x.severity==='WARNING')?'WARNING':overall==='NOT_TESTED'||Object.values(components).some(v=>typeof v!=='number')?'PARTIALLY_TESTED':overall>=80?'HEALTHY':overall>=50?'WARNING':'AT_RISK';
   const result={
     generatedAt:now(),version:VERSION,message:p.message,authentication:p.authentication,mime:p.mime,content:p.content,
     tracking:{links:t.links,images:t.images,pixels:t.pixels,possiblePixels:t.possiblePixels,trackingLinks:t.trackingLinks,trackingPixelOverlap:[],actualTrackingUrl,actualLandingUrl:actualLanding,rawLandingUrl:actualLanding,finalLandingUrl:diag.landingHttp?.finalUrl||actualLanding,
@@ -837,7 +904,7 @@ const TOOL_CATALOG=Object.freeze([
 'URL_AUDIT','TRACKING_PARAMETER_AUDIT','REDIRECT_CHAIN','PIXEL_ANALYZER','TRACKING_DOMAIN_HEALTH',
 'CAMPAIGN_FORENSICS','WARMUP_IP','SEED_HEALTH','MIME_PARSER','IMAGE_PREVIEW','BULK_VERIFICATION','ISSUE_CENTER','REPORT_EXPORT','EVIDENCE_GRAPH','AI_ADVISOR'
 ]);
-function capabilities(){return {version:VERSION,historyStorage:workspaces.persistent?"PostgreSQL":workspaces.disk?"SQLite":"Temporary memory",localMode:!hosted,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED — opt-in confirmation required',events:'NOT_CONFIGURED'}}}
+function capabilities(){return {version:VERSION,historyStorage:workspaces.persistent?"PostgreSQL":workspaces.disk?"SQLite":"Temporary memory",localMode:!hosted,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED — opt-in confirmation required',events:mailjet.status()}}}
 function toolCatalog(){
   const status=name=>{
     if(['ASN','ARIN','LOCATION','SEED_HEALTH'].includes(name))return 'NOT_CONNECTED';
@@ -899,13 +966,19 @@ if (hosted && (!process.env.EMAILGUARD_ADMIN_EMAIL?.trim() ||
 let attempts = 0;
 let resetAt = 0;
 async function route(req,res) {
+  if(req.method==='POST'&&req.url==='/api/mailjet/webhook'){
+    try{
+      const code=await mailjet.hook(req.headers.authorization,()=>readBody(req));
+      return json(res,code,{accepted:code===200});
+    }catch{return json(res,503,{accepted:false})}
+  }
   if (hosted) {
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Content-Type-Options','nosniff');
     const routePath = req.url.split('?')[0];
     if (!/^\/[a-zA-Z0-9._/-]*$/.test(routePath) || routePath.includes('..') || routePath.includes('//') || routePath.includes('/./'))
       return json(res,400,{error:'Invalid path'});
-    if (routePath === '/api/health' && req.method==='GET') return json(res,200,{ok:true,version:VERSION});
+    if (routePath === '/api/health' && req.method==='GET') return json(res,200,{ok:true,version:VERSION,build:'gallery-mj1'});
     if (req.method !== 'GET' && req.headers.origin !== 'https://' + req.headers.host)
       return json(res,403,{error:'Same-origin HTTPS required'});
     if (routePath.startsWith('/auth/') || routePath.startsWith('/api/auth/') &&
@@ -959,15 +1032,7 @@ async function route(req,res) {
   if(req.method==='GET' && /^\/(dashboard|issue-center)\.html$/.test(url.pathname)&&!user){res.writeHead(302,{Location:url.pathname==='/dashboard.html'?'/':'/login.html','Cache-Control':'no-store'});return res.end()}
   if(req.method==='GET' && url.pathname==='/api/forensics-dashboard') return json(res,200,forensicsDashboard(scanHistory.filter(x=>!Number(url.searchParams.get('days'))||Date.parse(x.generatedAt)>=Date.now()-Number(url.searchParams.get('days'))*86400000)));
   if(req.method==='GET' && url.pathname==='/api/asset-preview') {
-    const raw=url.searchParams.get('url')||''; const u=safeUrl(raw);
-    if(!u || u.protocol!=='https:') return json(res,400,{error:'Valid HTTPS image URL required'});
-    try { await publicHost(u.hostname); } catch(e) { return json(res,403,{error:e.message}); }
-    const r=await new Promise(resolve=>{const req2=https.get(u,{headers:{'User-Agent':'EmailGuard/31.2030.6 preview','Accept':'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'}},resp=>{const chunks=[];let size=0;resp.on('data',c=>{size+=c.length;if(size<=2*1024*1024)chunks.push(c);});resp.on('end',()=>resolve({status:resp.statusCode||0,headers:resp.headers,body:Buffer.concat(chunks)}));});req2.setTimeout(8000,()=>req2.destroy(new Error('Preview timeout')));req2.on('error',e=>resolve({error:e.message}));});
-    if(r.error) return json(res,502,{error:r.error});
-    if(r.status<200||r.status>=400) return json(res,r.status,{error:`Image returned HTTP ${r.status}`,status:r.status});
-    const ct=String(r.headers['content-type']||'application/octet-stream').split(';')[0];
-    if(!ct.startsWith('image/')) return json(res,415,{error:'Target did not return an image',contentType:ct});
-    res.writeHead(200,{'Content-Type':ct,'Cache-Control':'private, max-age=300','X-Image-Preview-Source':u.hostname}); return res.end(r.body);
+    return servePreview(res,url.searchParams.get('url'));
   }
 
   if(req.method==='GET' && url.pathname==='/api/history') return envelopeJson(res,200,Date.now(),true,{items:scanHistory.map(x=>({scanId:x.scanId,domains:(x.domains||[]).map(d=>d.domain),issues:x.issues||[],generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,summary:x.summary,health:x.health}))},[],[]);
@@ -997,6 +1062,10 @@ async function route(req,res) {
     if(req.method!=='POST') return json(res,405,{error:'POST required'});
     if(!auth.current(req))return json(res,401,{error:'Sign in is required.'});
     const startedAt=Date.now();
+    if(url.pathname==='/api/admin/mailjet'){
+      if(user?.role!=='admin')return json(res,403,{error:'Administrator access required.'});
+      return json(res,200,await mailjet.sync(body.action,String(body.campaign||'')));
+    }
     if(url.pathname==='/api/domain/dns/compare') { try{return envelopeJson(res,200,startedAt,true,await dnsCompare(String(body.domain||''),String(body.type||'A'),body.timeoutMs),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'DNS_COMPARE_ERROR',e.message,false)} }
     if(url.pathname==='/api/domain/dns/all') { try{const d=domainOf(body.domain);if(!d)throw new Error('domain is required');const types=['A','AAAA','CNAME','MX','NS','SRV','SOA','TXT','CAA','DS','DNSKEY','RRSIG','NSEC','NSEC3PARAM','IPSECKEY','TLSA','SVCB','HTTPS','NAPTR'];const results={};for(const t of types){results[t]=canonicalRecord(t,await dnsRecord(d,t,body.timeoutMs||3500),'LOCAL')}return envelopeJson(res,200,startedAt,true,{domain:d,records:results,generatedAt:now()},[],[])}catch(e){return errorEnvelope(res,400,startedAt,'DNS_ALL_ERROR',e.message,false)} }
     if(url.pathname==='/api/ip/health') { try{return envelopeJson(res,200,startedAt,true,await ipHealth(body.ip||body.target,body.timeoutMs),[],[])}catch(e){return errorEnvelope(res,400,startedAt,'IP_HEALTH_ERROR',e.message,false)} }
@@ -1030,7 +1099,7 @@ async function route(req,res) {
     if(url.pathname==='/api/verify-bulk') return json(res,200,await bulkVerify(Array.isArray(body.emails)?body.emails:[]));
     if(url.pathname==='/api/link-test') { if(/unsubscribe|optout|opt-out|manage.?preferences|email.?preferences/i.test(String(body.url||'')) && body.confirmUnsubscribe!==true) return json(res,200,{status:'NOT_TESTED',blocked:true,reason:'Unsubscribe URLs require explicit confirmation'}); return json(res,200,await enrichUrl(String(body.url||''),body.timeoutMs||8000,body.maxRedirects||8)); }
     if(url.pathname==='/api/compare-emails') return json(res,200,await compareEmailPayload(String(body.emailA||''),String(body.emailB||'')));
-    if(url.pathname==='/api/asset-preview') { const u=safeUrl(body.url || new URL(req.url,'http://127.0.0.1').searchParams.get('url')); if(!u) return json(res,400,{error:'Valid image URL required'}); if(u.protocol!=='https:') return json(res,400,{error:'Only HTTPS image preview is allowed'}); const hostRecords=await publicHost(u.hostname); const r=await new Promise(resolve=>{const started=Date.now();const req2=https.get(u,{headers:{'User-Agent':'EmailGuard/31.2030.6 preview','Accept':'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'}},resp=>{const chunks=[];let size=0;resp.on('data',c=>{size+=c.length;if(size<=2*1024*1024)chunks.push(c);});resp.on('end',()=>resolve({status:resp.statusCode||0,headers:resp.headers,body:Buffer.concat(chunks)}));});req2.setTimeout(8000,()=>req2.destroy(new Error('Preview timeout')));req2.on('error',e=>resolve({error:e.message}));}); if(r.error) return json(res,502,{error:r.error}); if(r.status<200||r.status>=400) return json(res,r.status,{error:`Image returned HTTP ${r.status}`,status:r.status}); const ct=String(r.headers['content-type']||'application/octet-stream').split(';')[0]; if(!ct.startsWith('image/')) return json(res,415,{error:'Target did not return an image',contentType:ct}); res.writeHead(200,{'Content-Type':ct,'Cache-Control':'private, max-age=300','X-Image-Preview-Source':u.hostname}); return res.end(r.body); }
+    if(url.pathname==='/api/asset-preview') return servePreview(res,body.url);
     if(url.pathname==='/api/capabilities') return json(res,200,capabilities());
     if(url.pathname==='/api/scan-history') return json(res,200,{items:scanHistory.map(x=>({scanId:x.scanId,domains:(x.domains||[]).map(d=>d.domain),issues:x.issues||[],generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,health:x.health,summary:x.summary}))});
     if(url.pathname==='/api/preferences'){
