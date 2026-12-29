@@ -1,6 +1,7 @@
 
 'use strict';
 
+const evidenceAudit=require('./lib/audit');
 const http = require('http');
 const https = require('https');
 const tls = require('tls');
@@ -272,6 +273,7 @@ function extractImages(html) {
     if(score>=5) classification='TRACKING PIXEL';
     else if(score>=3) classification='POSSIBLE TRACKING PIXEL';
     else if(score===0 && !u) classification='UNKNOWN';
+    if(classification==='NORMAL IMAGE' && evidenceAudit.candidate(safeUrl(u))) classification='TRACKING HOST IMAGE';
     const originalHtml=m[0];
     imgs.push({
       id:`img-${++index}`,url:u||src,source:/^cid:/i.test(src)?'cid':'remote',alt,width,height,
@@ -347,6 +349,7 @@ async function httpProbe(url, opts={}) {
     const step={hop:i,url:current,status:r.statusCode||0,statusText:r.statusMessage||'',latencyMs:Date.now()-hopStarted,location:r.headers?.location||null,contentType:r.headers?.['content-type']||null,server:r.headers?.server||null,resolvedAddresses:resolved.map(x=>x.address)};
     hops.push(step);
     if(r.error) return {status:'FAIL',error:r.error,hops,totalLatencyMs:Date.now()-started,finalUrl:current};
+    if(opts.firstHop&&r.statusCode>=300&&r.statusCode<400)return {status:'REDIRECT',finalStatus:r.statusCode,hops};
     if(r.statusCode>=300&&r.statusCode<400&&r.headers.location){try{current=new URL(r.headers.location,current).href;continue}catch{return {status:'FAIL',error:'Invalid Location header',hops,totalLatencyMs:Date.now()-started,finalUrl:current};}}
     return {status:(r.statusCode>=200&&r.statusCode<400)?'PASS':'FAIL',finalStatus:r.statusCode,finalUrl:current,totalLatencyMs:Date.now()-started,hops,headers:r.headers,bodyPreview:r.body.slice(0,2000)};
   }
@@ -473,6 +476,7 @@ function parseEmail(raw) {
   const unsub=unsubscribeEvidence(headers,bodies.html,bodies.text,rawUrls.filter(x=>x.kind==='anchor'));
   const unsubUrls=unsub.links.map(x=>String(x.url||''));
   const links=rawUrls.map(x=>({...x,type:linkType(x,unsubUrls)}));
+  for(const x of links)if(x.kind==='anchor'&&!x.malformed&&evidenceAudit.candidate(safeUrl(x.url)))x.trackingCandidate=true;
   const anchors=links.filter(x=>x.kind==='anchor'&&!x.malformed);
   const imageLinks=links.filter(x=>x.kind==='image');
   const trackingLinks=unique(links.filter(x=>x.type==='TRACKING').map(x=>x.url));
@@ -546,10 +550,10 @@ async function scan(raw, input,space) {
   const t=p.tracking;
   const actualTrackingUrl=t.trackingLinks[0]||'';
   if (settings.live && input.confirmTrackingRequests===true) {
-    const trackingUrls=t.trackingLinks.slice(0,settings.maxTrackingUrls);
+    const trackingUrls=t.trackingLinks.filter(u=>!evidenceAudit.candidate(safeUrl(u))).slice(0,settings.maxTrackingUrls);
     diag.trackingChecks=await mapConcurrent(trackingUrls,6,async u=>enrichUrl(u,settings.timeoutMs,settings.maxRedirects).catch(e=>({url:u,classification:'UNKNOWN',error:e.message,http:{status:'FAIL',error:e.message}})));
     if(settings.verifyImages) {
-      const imageUrls=t.images.filter(im=>!/(unsubscribe|opt[-_]?out|manage.?preferences)/i.test(im.url)).slice(0,settings.maxImages).filter(im=>/^https?:/i.test(im.url));
+      const imageUrls=t.images.filter(im=>!evidenceAudit.candidate(safeUrl(im.url))&&!/(unsubscribe|opt[-_]?out|manage.?preferences)/i.test(im.url)).slice(0,settings.maxImages).filter(im=>/^https?:/i.test(im.url));
       diag.imageChecks=await mapConcurrent(imageUrls,6,async im=>enrichUrl(im.url,settings.timeoutMs,2).catch(e=>({url:im.url,classification:'UNKNOWN',error:e.message,http:{status:'FAIL',error:e.message}})));
     }
   }
@@ -592,26 +596,36 @@ async function scan(raw, input,space) {
     (p._malformed.length?5:0)));
   const counts={all:p._links.length,tracking:p._links.filter(x=>x.type==='TRACKING').length,normal:p._links.filter(x=>x.type==='NORMAL').length,cta:p._links.filter(x=>x.type==='CTA').length,image:p._links.filter(x=>x.type==='IMAGE LINK').length,social:p._links.filter(x=>x.type==='SOCIAL').length,affiliate:p._links.filter(x=>x.type==='AFFILIATE').length,unsubscribe:p._links.filter(x=>x.type==='UNSUBSCRIBE').length,headerUnsubscribe:p.content.unsubscribe.links.filter(x=>x.source==='List-Unsubscribe').length,bodyUnsubscribe:p.content.unsubscribe.links.filter(x=>x.source==='body').length};
   const summary={uniqueLinks:unique(p._anchors.map(x=>x.url)).length,imageOccurrences:t.images.reduce((n,x)=>n+x.occurrences,0),linksFound:p._anchors.length,urlReferencesFound:t.links.length,trackingUrlsFound:t.trackingLinks.length,imagesFound:t.images.length,pixelsFound:t.pixels.length,possiblePixelsFound:t.possiblePixels.length,unsubscribeFound:p.content.unsubscribe.count,malformedUrls:p._malformed.length,linkCounts:counts,liveChecks:!!settings.live,critical:issues.filter(x=>x.severity==='CRITICAL').length,warning:issues.filter(x=>x.severity==='WARNING').length,info:issues.filter(x=>x.severity==='INFO').length};
-  if (settings.live) {
-    const fromDomain=domainOf(p.message.from.match(/@([^>\s]+)/)?.[1]||'');
-    if (fromDomain) {
-      const dnsAuth = await dnsRecords(fromDomain).catch(()=>({}));
-      p.authentication.dnsSPF=Array.isArray(dnsAuth.TXT)&&dnsAuth.TXT.flat().some(x=>/^v=spf1\b/i.test(x))?'PASS':'FAIL';
-      const dmarc=await dnsRecord('_dmarc.'+fromDomain,'TXT',3500);
-      p.authentication.dnsDMARC=dmarc.flat().some(x=>/^v=DMARC1\b/i.test(x))?'PASS':'FAIL';
-    }
-  } else {
-    p.authentication.dnsSPF='NOT_TESTED';
-    p.authentication.dnsDMARC='NOT_TESTED';
+  const from=p.authentication.insights?.fromDomain||'';
+  const envelope=(p.message.returnPath||'').match(/@([a-z0-9.-]+)/i)?.[1]?.toLowerCase();
+  const policies=settings.live?await evidenceAudit.policies(from,envelope):{};
+  p.authentication.policies=policies;
+  p.authentication.dnsSPF=policies.sender?.status||'NOT_TESTED';
+  p.authentication.dnsDMARC=policies.dmarc?.status||'NOT_TESTED';
+  p.authentication.envelopeSPF=policies.envelope?.status||'NOT_TESTED';
+  const flagged=new Set();
+  for(const v of Object.values(policies)){
+    if(flagged.has(v.name)||v.status==='PRESENT')continue;
+    flagged.add(v.name);
+    issues.push({severity:v.status==='DUPLICATE'?'CRITICAL':'WARNING',code:v.kind+'_'+v.status,title:v.name+' · '+v.kind+' '+v.status+'. '+v.advice});
   }
+  const candidates=p._anchors.filter(x=>x.trackingCandidate);
+  summary.candidateOccurrences=candidates.length;
+  summary.candidateUrls=unique(candidates.map(x=>x.url)).length;
+  summary.missingImages=evidenceAudit.inventory(p._html||'');
+  if(candidates.length)issues.push({severity:'WARNING',code:'OPAQUE_LINKS',title:summary.candidateUrls+' unique possible redirects across '+candidates.length+' links. Confirm destinations with the sender before opening.'});
+  if(summary.missingImages.empty)issues.push({severity:'WARNING',code:'EMPTY_IMAGE_SOURCE',title:summary.missingImages.empty+' missing image sources, including '+summary.missingImages.tiny+' empty 1×1 tags. Correct the template before sending. These are not confirmed opens.'});
+  if(['spf','dkim','dmarc'].some(k=>p.authentication[k]==='FAIL'))issues.push({severity:'WARNING',code:'HEADER_FAILURE',title:'Receiver reported an authentication failure. Review the delivery path and aligned domains.'});
+  for(const k of ['critical','warning','info'])summary[k]=issues.filter(i=>i.severity===k.toUpperCase()).length;
+  summary.issues=issues.length;
   const components={
     authentication:[p.authentication.spf,p.authentication.dkim,p.authentication.dmarc].every(x=>x==='PASS')?100:'UNVERIFIED',
-    dns:(p.authentication.dnsSPF==='PASS'||p.authentication.dnsDMARC==='PASS')?((p.authentication.dnsSPF==='PASS'?50:0)+(p.authentication.dnsDMARC==='PASS'?50:0)):'NOT_TESTED',
-    tracking:diag.trackingChecks.length?(failTracking.length?0:100):'NOT_TESTED',
+    dns:Object.values(policies).some(x=>x.status==='DUPLICATE')?0:policies.dmarc?.status==='PRESENT' && policies.envelope?.status==='PRESENT' && p.authentication.dmarc==='PASS' && p.authentication.spf==='PASS'?100:'UNVERIFIED',
+    tracking:failTracking.length?0:diag.trackingChecks.length && diag.trackingChecks.length===t.trackingLinks.length && diag.trackingChecks.every(x=>x.http?.status==='PASS'&&x.tls?.status==='PASS')?100:'NOT_TESTED',
     landing:diag.landingHttp?.status==='PASS'?100:(diag.landingHttp?'FAIL':'NOT_TESTED')
   };
   const numeric=Object.values(components).filter(x=>typeof x==='number');
-  const overall=numeric.length?Math.round(numeric.reduce((a,b)=>a+b,0)/numeric.length):'NOT_TESTED';
+  const overall=numeric.length===Object.keys(components).length?Math.round(numeric.reduce((a,b)=>a+b,0)/numeric.length):'NOT_TESTED';
   const status=issues.some(x=>x.severity==='CRITICAL')?'AT_RISK':issues.some(x=>x.severity==='WARNING')?'WARNING':overall==='NOT_TESTED'||Object.values(components).some(v=>typeof v!=='number')?'PARTIALLY_TESTED':overall>=80?'HEALTHY':overall>=50?'WARNING':'AT_RISK';
   const result={
     generatedAt:now(),version:VERSION,message:p.message,authentication:p.authentication,mime:p.mime,content:p.content,
@@ -620,6 +634,13 @@ async function scan(raw, input,space) {
     diagnostics:diag,domains:unique(t.links.map(x=>domainOf(x.url)).filter(Boolean)).map(domain=>({domain,role:t.links.some(x=>domainOf(x.url)===domain&&x.type==='TRACKING')?'TRACKING/URL SIGNAL':'MESSAGE ASSET',status:'OBSERVED',confidence:'MEDIUM'})),
     summary,health:{overall,status,components,evidence:'Score is derived only from observed parser and live-check evidence; untested integrations are never treated as successful evidence.'},issues
   };
+  for(const row of result.domains){
+    const roles=new Set();
+    for(const link of t.links.filter(l=>domainOf(l.url)===row.domain)){
+      roles.add(link.kind==='image'?'Image':link.type==='UNSUBSCRIBE'?'Unsubscribe':link.trackingCandidate||link.type==='TRACKING'?'Possible redirect':'Link');
+    }
+    row.role=[...roles].join(' / ');
+  }
   result.fingerprint=scanFingerprint(result); result.evidenceGraph=evidenceGraph(result); result.schema=validateScanSchema(result); result.profile=input.profile||'balanced'; if(input.selfTest===true) return result;
   result.scanId=require('node:crypto').randomUUID();
   await space.save(result); audit(space.auditLog,'SCAN_COMPLETED',{fingerprint:result.fingerprint,profile:result.profile});
@@ -678,13 +699,14 @@ function readBody(req) {
 async function domainSummary(domain, timeoutMs) {
   const d=domainOf(domain);
   if(!d || !/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(d)) throw new Error('A valid public domain is required');
-  const [dnsData,http,tlsData]=await Promise.all([
+  const [dnsData,http,tlsData,port80,policies]=await Promise.all([
     dnsRecords(d),
     httpProbe('https://'+d,{timeoutMs,maxRedirects:8}),
-    tlsProbe(d,443,timeoutMs)
+    tlsProbe(d,443,timeoutMs),httpProbe('http://'+d,{timeoutMs,maxRedirects:0,firstHop:true}),evidenceAudit.policies(d)
   ]);
   const dnsPresent=['A','AAAA','CNAME','MX','NS','TXT','SOA'].some(k=>Array.isArray(dnsData[k])&&dnsData[k].length);
-  const evidenceStatus=(dnsPresent||tlsData.status||http.status)?'OBSERVED':'NOT_TESTED'; return {generatedAt:now(),domain:d,dns:dnsData,http,tls:tlsData,headers:http.headers||{},mail:{spf:(dnsData.TXT||[]).flat().filter(x=>/^v=spf1\b/i.test(x)),dmarc:(await dnsRecord('_dmarc.'+d,'TXT',3500)).flat(),mx:dnsData.MX||[]},health:{status:evidenceStatus,components:{dns:dnsPresent?'OBSERVED':'ZERO_FOUND',tls:tlsData.status||'NOT_TESTED',http:http.status||'NOT_TESTED'},evidence:'Descriptive evidence state only; no numeric domain health score is inferred.'}};
+  const evidenceStatus=Object.values(policies).some(v=>v.status==='DUPLICATE')?'AT_RISK':[http,tlsData,port80].some(r=>r.status==='FAIL')?'WARNING':'OBSERVED';
+  return {generatedAt:now(),domain:d,dns:dnsData,http,port80,tls:tlsData,headers:http.headers||{},mail:{policies,spf:policies.sender?.records||[],dmarc:policies.dmarc?.records||[],mx:dnsData.MX||[]},health:{status:evidenceStatus,components:{dns:dnsPresent?'OBSERVED':'ZERO_FOUND',tls:tlsData.status||'NOT_TESTED',http:http.status||'NOT_TESTED'},evidence:'Descriptive evidence state only; no numeric domain health score is inferred.'}};
 }
 async function securityTextCheck(url, timeoutMs=5000){
   try { const r=await httpProbe(url,{timeoutMs,maxRedirects:3}); const h=r.headers||{}; const wanted=['strict-transport-security','content-security-policy','x-content-type-options','x-frame-options','referrer-policy','permissions-policy','cross-origin-opener-policy']; const headers=Object.fromEntries(wanted.map(k=>[k,h[k]??null])); return {status:r.status==='PASS'?'PASS':(r.status||'NOT_TESTED'),url,headers,missing:wanted.filter(k=>!h[k])}; }
@@ -694,14 +716,19 @@ async function textDnsCheck(name,type,timeoutMs){ const values=await dnsRecord(n
 async function systemTool(type,target,timeoutMs) {
   const t=String(type||'').toUpperCase(), d=domainOf(target);
   if(['A','AAAA','CNAME','MX','NS','SOA','SRV','TXT','CAA','DS','DNSKEY','RRSIG','NSEC','NSEC3PARAM','IPSECKEY','TLSA','SVCB','HTTPS','NAPTR'].includes(t)) {
-    return {type:t,target:d,records:await dnsRecord(d,t,4000)};
+    const answer=await evidenceAudit.lookup(d,t,4000);
+    if(answer.status==='ERROR'||answer.status==='SERVFAIL'||answer.status==='TIMEOUT'){
+      const fallback=await dohProvider(d,t,'GOOGLE',4000);
+      if(['PASS','NXDOMAIN','ZERO_FOUND'].includes(fallback.status))Object.assign(answer,{records:fallback.records,status:fallback.status==='ZERO_FOUND'?'NOT_FOUND':fallback.status,provider:'GOOGLE',localStatus:answer.status});
+    }
+    return {type:t,target:d,...answer,...(t==='TXT'?{policy:evidenceAudit.policy(answer,d.startsWith('_dmarc.')?'DMARC':'SPF')}:{})};
   }
   if(t==='PTR') {
     if(!net.isIP(String(target))) throw new Error('PTR tool requires an IP address');
     return {type:t,target,records:await dns.reverse(target).catch(()=>[])};
   }
-  if(t==='TLS') return {type:t,target:d,result:await tlsProbe(d,443,timeoutMs)};
-  if(t==='CERT') return {type:t,target:d,result:await tlsProbe(d,443,timeoutMs)};
+  if(t==='TLS') return {type:t,target:d,checkedAt:now(),result:await tlsProbe(d,443,timeoutMs)};
+  if(t==='CERT') return {type:t,target:d,checkedAt:now(),result:await tlsProbe(d,443,timeoutMs)};
   if(t==='HTTP'||t==='HTTPS_CHECK') return {type:t,target:d,result:await httpProbe(/^https?:\/\//i.test(target)?target:'https://'+d,{timeoutMs,maxRedirects:8})};
   if(t==='TCP') return {type:t,...await portMatrix(d,[25,80,443,465,587,2525],timeoutMs)};
   if(t==='REVERSE') { const ip=String(target||'').trim(); if(net.isIP(ip)!==1 && net.isIP(ip)!==6) return {type:t,target:ip,status:'ERROR',reason:'REVERSE requires an IP address'}; try{const names=await withTimeout(dns.reverse(ip),timeoutMs,['__TIMEOUT__']); return names[0]==='__TIMEOUT__'?{type:t,target:ip,status:'TIMEOUT'}:{type:t,target:ip,status:names.length?'PASS':'ZERO_FOUND',hostnames:names};}catch(e){return {type:t,target:ip,status:'ERROR',error:e.message};} }
@@ -794,7 +821,7 @@ function aiAdvisor(query, scan) {
     lines.push('Reported authentication',...['spf','dkim','dmarc'].map(k=>k.toUpperCase()+' · '+(auth[k]||'Not reported')),'Check the receiver and signing domains in the original headers.','');
   }
   if(/track|click|pixel|link|parameter/i.test(query)){
-    lines.push('Tracking evidence', 'Clickable links · '+(metrics.linksFound??'Unknown'),'Tracking URLs · '+(metrics.trackingUrlsFound??'Unknown'),'Pixel candidates · '+(metrics.pixelsFound??'Unknown'),'Parameters · '+(s.tracking?.parameterComparison?.status||'Not tested'),'These are message elements. Actual opens and clicks require event logs.','');
+    lines.push('Tracking evidence', 'Clickable links · '+(metrics.linksFound??'Unknown'),'Possible redirect URLs · '+(metrics.candidateUrls??'Unknown'),'Tracking patterns · '+(metrics.trackingUrlsFound??'Unknown'),'Pixel candidates · '+(metrics.pixelsFound??'Unknown'),'Parameters · '+(s.tracking?.parameterComparison?.status||'Not tested'),'These are message elements. Actual opens and clicks require event logs.','');
   }
   lines.push('Priority findings',...top.slice(0,10).map((x,i)=>(i+1)+'. '+x.title+' · '+x.severity+(x.recommendation?'\n'+x.recommendation:'')));
   if(!top.length)lines.push('No warning or critical finding recorded. Inbox placement is still unverified.');
@@ -827,7 +854,7 @@ async function dohProvider(target,type,provider,timeoutMs=5000) {
       const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>{
         try {
           const j=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-          if(Number(j.Status)!==0) return done({status:'ERROR',provider,records:[],rcode:j.Status});
+          if(Number(j.Status)!==0) return done({status:Number(j.Status)===3?'NXDOMAIN':'ERROR',provider,records:[],rcode:j.Status});
           const answers=Array.isArray(j.Answer)?j.Answer:[];
           const records=answers.filter(x=>Number(x.type)===dnsTypeCode(type)).map(x=>dohValue(type,x.data)).filter(v=>v!==null&&v!==undefined);
           done({status:records.length?'PASS':'ZERO_FOUND',provider,records,ttl:answers.filter(x=>Number(x.type)===dnsTypeCode(type)).map(x=>Number(x.TTL)||null).filter(x=>x!==null),raw:j});
@@ -843,13 +870,13 @@ async function dnsCompare(domain,type='A',timeoutMs=5000) {
   if(!d) throw new Error('A valid domain is required');
   const started=Date.now();
   const [local,google,cloudflare]=await Promise.all([
-    (async()=>{const st=Date.now();const vals=await localDnsResolve(d,t,clamp(timeoutMs,500,10000,5000));return {status:vals.length?'PASS':'ZERO_FOUND',provider:'LOCAL',records:vals,latencyMs:Date.now()-st,checkedAt:now()}})(),
+    evidenceAudit.lookup(d,t,clamp(timeoutMs,500,10000,5000)).then(x=>({...x,provider:'LOCAL',latencyMs:Date.now()-started})),
     dohProvider(d,t,'GOOGLE',timeoutMs),
     dohProvider(d,t,'CLOUDFLARE',timeoutMs)
   ]);
-  const norm=v=>JSON.stringify((Array.isArray(v.records)?v.records:[]).map(x=>typeof x==='object'?x:String(x)).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+  const norm=v=>JSON.stringify((Array.isArray(v.records)?v.records:[]).map(x=>Array.isArray(x)?x.join(''):x?.exchange?[x.priority,x.exchange.toLowerCase()]:x).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
   const vals=[local,google,cloudflare].filter(x=>x.status==='PASS');
-  const consensus=vals.length<2?'INCONCLUSIVE':vals.every(x=>norm(x)===norm(vals[0]))?'SAME':'DIFFERENT';
+  const consensus=vals.length<3?'INCONCLUSIVE':vals.every(x=>norm(x)===norm(vals[0]))?'SAME':'DIFFERENT';
   return {target:d,recordType:t,providers:{local,google,cloudflare},consensus,generatedAt:now(),durationMs:Date.now()-started};
 }
 function terminalSpec(kind,target) {

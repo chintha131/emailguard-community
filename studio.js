@@ -64,6 +64,8 @@ if(user.role==='admin'){
        if(!Object.keys(data.stats).length)results.append('No counters returned.');
        for(const [k,v] of Object.entries(data.stats))row(k.replace('Count','').replace(/([a-z])([A-Z])/g,'$1 $2'),v);
      }
+     if(data.events)row('Webhook receipts',data.eventScope?'Campaign '+data.eventScope:'All campaigns');
+     if(data.events?.length===0)results.append('No receipts yet. Engagement is unverified.');
      for(const e of data.events||[])row('Webhook · '+e.kind+' · '+dateLabel(e.latest),e.received);
      refreshForensicsDashboard();
    }catch(err){status.textContent=err.message}
@@ -73,6 +75,30 @@ if(user.role==='admin'){
  panel.onclose=()=>{clearInterval(timer);auto.checked=false};
  panel.append(bar(btn('Test / reconnect',()=>sync('connect')),btn('Refresh',()=>sync('sync')),btn('Disconnect',()=>{auto.checked=false;auto.onchange();return sync('disconnect')}),btn('Close',()=>panel.close())),label,make('p','','Disconnect pauses API reads until reconnect or server restart. Remove the server keys to revoke access. Webhook delivery is managed separately.'));
  group('Delivery',btn('Mailjet integration',()=>{panel.showModal();return sync('status')},'mail'));
+ const ses=make('dialog','panel-border','<h2>Amazon SES · event file</h2><p>Local file analysis only. No AWS account connected. Choose a JSON array, SNS notification or JSON Lines file up to 5 MB. Counts show distinct message IDs per event in this file.</p><label>Event export <input type="file" accept=".json,.jsonl,.ndjson"></label><div role="status"></div>');
+ body.append(ses);
+ const picker=ses.querySelector('input'),report=ses.querySelector('[role=status]');
+ ses.append(btn('Close',()=>ses.close()));
+ picker.onchange=async()=>{
+   report.replaceChildren();
+   const file=picker.files[0];if(!file)return;
+   if(file.size>5242880){report.textContent='Choose a file up to 5 MB.';return}
+   try{
+     const raw=await file.text();let data;
+     try{data=JSON.parse(raw)}catch{data=raw.trim().split(/\r?\n/).filter(Boolean).map(x=>JSON.parse(x))}
+     const counts=new Map();let skipped=0;
+     for(let item of [].concat(data)){
+       if(typeof item?.Message==='string'){try{item=JSON.parse(item.Message)}catch{skipped++;continue}}
+       const kind=item?.eventType||item?.notificationType,id=item?.mail?.messageId;
+       if(!['Delivery','Send','Open','Click','Bounce','Complaint','Reject','DeliveryDelay','Rendering Failure','Subscription'].includes(kind)||typeof id!=='string'||!id){skipped++;continue}
+       if(!counts.has(kind))counts.set(kind,new Set());counts.get(kind).add(id);
+     }
+     report.textContent=counts.size?[...counts].map(([k,v])=>k+' · '+v.size).join(' | ')+' · Skipped '+skipped:'No supported SES events found.';
+   }catch{report.textContent='Invalid JSON. Use a complete SES export.'}
+ };
+ ses.onclose=()=>{picker.value='';report.replaceChildren()};
+ group('Event files',btn('Amazon SES export',()=>ses.showModal(),'mail'));
+
 }
 group('Investigation',old(3,titles.issues,'triangle-alert'),btn('Evidence graph',()=>result(v30Graph),'chart-bar'),btn('Compare campaigns',()=>jump('.forensics-control-grid'),'copy'));
 buttons[3].append(badge);

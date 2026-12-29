@@ -206,3 +206,11 @@ dialog [role=status]{margin-block:12px;line-height:1.65}
 #assetViewer .asset-stage{touch-action:pan-y pinch-zoom}
 #assetViewer .asset-stage:has(img[style*="width"]){touch-action:auto}
 @media(max-width:520px){#assetViewer .viewer-body{height:94dvh}#assetViewer button{font-size:13px}}
+
+.eg-detail{padding:16px;margin:12px 0;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 22%,transparent);border-radius:12px;font:14px/1.55 system-ui;overflow-wrap:anywhere;min-width:0}
+.eg-row{display:grid;grid-template-columns:1fr 2fr 3fr;gap:12px;padding:10px 0;border-top:1px solid #8885}
+.eg-row small,.eg-detail small{font-size:13px}
+.eg-providers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.forensic-empty b,.forensic-empty span{display:block;margin:6px}
+#system-tool-result{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:740px){.eg-row,.eg-providers{grid-template-columns:1fr;gap:4px}.eg-detail{padding:12px}}
