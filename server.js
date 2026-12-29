@@ -1164,6 +1164,13 @@ async function startServer() {
       return;
     }
   }
+  if (process.env.RENDER === 'true' && mailjet.status() === 'UNVERIFIED') {
+    // Check reporting access without blocking startup or logging account data.
+    mailjet.sync('sync', '').then(({status, error}) => {
+      const code = error?.match(/^Mailjet returned HTTP (\d{3})$/)?.[1];
+      console.log('EmailGuard Mailjet', status === 'CONNECTED' ? 'CONNECTED' : code ? 'HTTP ' + code : 'UNVERIFIED');
+    }).catch(() => console.warn('EmailGuard Mailjet UNVERIFIED'));
+  }
   server.listen(PORT,hosted?'0.0.0.0':'127.0.0.1',()=>console.log(`EMAILGUARD V${VERSION} listening at http://${hosted?'0.0.0.0':'127.0.0.1'}:${PORT}`));
 }
 startServer();
