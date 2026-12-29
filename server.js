@@ -1018,7 +1018,14 @@ async function route(req,res) {
     if (req.method==='GET' && routePath==='/login.html') {
       const html = fs.readFileSync(path.join(ROOT,'login.html'),'utf8')
         .replace(/<aside class="notice" role="note">.*?<\/aside>/, '<aside class="notice" role="note"><b>Hosted workspace</b>Use your authorized account. For a walkthrough without signing in, <a href="https://chintha131.github.io/emailguard-community/">try the public demo</a>.</aside>')
-        .replace('</body>',`<script>show('admin');document.querySelectorAll('.tab,[data-show]').forEach(el=>el.hidden=true)</script></body>`);
+        .replace('</body>',`<script>show('admin');if(${emailCode.publicAccess}){
+ const section=document.getElementById('email-access'),admin=document.getElementById('panel-admin');
+ admin.before(section);section.open=true;
+ const toggle=document.createElement('details');toggle.innerHTML='<summary>Administrator sign in</summary>';admin.before(toggle);toggle.append(admin);admin.hidden=false;
+ document.getElementById('title').textContent='Welcome to EmailGuard';
+ document.getElementById('subtitle').textContent='Use your email to create a workspace or sign back in.';
+ document.querySelector('.notice').hidden=true;
+ }document.querySelectorAll('.tab,[data-show]').forEach(el=>el.hidden=true)</script></body>`);
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
       return res.end(html);
     }
@@ -1030,7 +1037,7 @@ async function route(req,res) {
   if(req.method==='GET' && url.pathname==='/api/admin/whoami'){const user=auth.current(req);if(!user)return json(res,401,{error:'Sign in is required.'});if(user.role!=='admin')return json(res,403,{error:'Administrator access is required.'});return json(res,200,{role:user.role,email:user.email})}
   if(req.method==='GET' && url.pathname==='/auth/google'){const result=auth.googleStart(res);if(result){res.writeHead(302,{Location:'/login.html?authError=google-setup','Cache-Control':'no-store'});return res.end()}return}
   if(req.method==='GET' && url.pathname==='/auth/google/callback'){const result=await auth.googleCallback(req,url,res);if(result){res.writeHead(302,{Location:'/login.html?authError=google-failed','Cache-Control':'no-store'});return res.end()}return}
-  if(req.method==='GET' && url.pathname==='/api/auth/me'){const user=auth.current(req);return json(res,200,{authenticated:!!user,user:user||null,emailCode:emailCode.ready,providers:{google:!hosted&&process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET&&process.env.GOOGLE_REDIRECT_URI?'configured':'unavailable',sms:!hosted&&process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_VERIFY_SERVICE_SID?'configured':'unavailable'}})}
+  if(req.method==='GET' && url.pathname==='/api/auth/me'){const user=auth.current(req);return json(res,200,{authenticated:!!user,user:user||null,emailCode:await emailCode.available(),publicSignup:emailCode.publicAccess,providers:{google:!hosted&&process.env.GOOGLE_CLIENT_ID&&process.env.GOOGLE_CLIENT_SECRET&&process.env.GOOGLE_REDIRECT_URI?'configured':'unavailable',sms:!hosted&&process.env.TWILIO_ACCOUNT_SID&&process.env.TWILIO_AUTH_TOKEN&&process.env.TWILIO_VERIFY_SERVICE_SID?'configured':'unavailable'}})}
   if(req.method==='POST' && url.pathname.startsWith('/api/auth/')){
     try{
       if(req.headers.origin){const origin=new URL(req.headers.origin);if(origin.host!==req.headers.host)return json(res,403,{error:'Cross-origin request blocked.'})}

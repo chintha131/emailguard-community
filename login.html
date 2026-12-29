@@ -261,7 +261,7 @@ body{background:#eeeeea;color:#23241f}button.btn:not(.secondary),.brand-mark{bac
         <details id="email-access"><summary>Create account or sign in with email OTP</summary>
 <p id="code-note" role="status">Checking email delivery…</p>
 <form id="code-form" hidden>
-<label for="code-email">Approved email address</label><input id="code-email" autocomplete="email" type="email" required>
+<label for="code-email">Email address</label><input id="code-email" autocomplete="email" type="email" required>
 <button class="btn" id="send-code" type="button">Send code</button>
 <label for="code-value">Six-digit code</label><input id="code-value" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
 <button class="btn" type="submit">Verify and continue</button></form></details>
@@ -292,13 +292,17 @@ body{background:#eeeeea;color:#23241f}button.btn:not(.secondary),.brand-mark{bac
 const codeForm=document.querySelector('#code-form'),sendCode=document.querySelector('#send-code'),address=document.querySelector('#code-email'),note=document.querySelector('#code-note'),pin=document.querySelector('#code-value');
 fetch('/api/auth/me').then(r=>r.json()).then(d=>{
  codeForm.hidden=!d.emailCode;
+ if(d.publicSignup){
+   note.textContent=d.emailCode?'Enter your email. Your first verified sign-in creates your personal workspace.':'Waiting for sender verification. Refresh this page after activation.';
+   return;
+ }
  note.textContent=d.emailCode?'Approved users only. First verification creates a separate personal workspace.':'Email code delivery is not configured. Contact the site owner.';
 }).catch(()=>note.textContent='Unable to check email service.');
 sendCode.onclick=async()=>{
  if(!address.reportValidity())return;
  sendCode.disabled=true;note.textContent='Requesting code…';
- try{await authPost('/api/auth/email/request',{email:address.value});note.textContent='If approved, check your inbox. Code expires in 10 minutes. Admins use Admin sign in.';pin.focus()}
- catch(e){note.textContent=e.message}finally{sendCode.disabled=false}
+ try{await authPost('/api/auth/email/request',{email:address.value});note.textContent='Check your inbox and spam folder. The code expires in 10 minutes.';pin.focus();let left=60;sendCode.textContent='Resend in 60s';const timer=setInterval(()=>{if(--left>0)sendCode.textContent='Resend in '+left+'s';else{clearInterval(timer);sendCode.textContent='Resend code';sendCode.disabled=false}},1000)}
+ catch(e){note.textContent=e.message}finally{if(!sendCode.textContent.startsWith('Resend in'))sendCode.disabled=false}
 };
 codeForm.onsubmit=async e=>{
  e.preventDefault();
