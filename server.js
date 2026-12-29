@@ -1171,6 +1171,9 @@ async function startServer() {
       console.log('EmailGuard Mailjet', status === 'CONNECTED' ? 'CONNECTED' : code ? 'HTTP ' + code : 'UNVERIFIED');
     }).catch(() => console.warn('EmailGuard Mailjet UNVERIFIED'));
   }
+  if(process.env.RENDER==='true' && process.env.EMAILGUARD_SETUP_HOOKS==='once'){
+    require('./lib/setup-hooks')(workspaces.pool,process.env).catch(()=>console.warn('Webhook setup incomplete'));
+  }
   server.listen(PORT,hosted?'0.0.0.0':'127.0.0.1',()=>console.log(`EMAILGUARD V${VERSION} listening at http://${hosted?'0.0.0.0':'127.0.0.1'}:${PORT}`));
 }
 startServer();
