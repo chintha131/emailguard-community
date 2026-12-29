@@ -158,7 +158,34 @@ input:not([type=checkbox]){border-color:#ADACA7}
 body{background:#eeeeea;color:#23241f}button.btn:not(.secondary),.brand-mark{background:#DD700B;color:#161610;border-color:#DD700B}
 #email-access{border:1px solid #ADACA7;border-radius:12px;padding:14px;color:#343530;background:white}
 #email-access summary{cursor:pointer;font-weight:600}#code-form:not([hidden]){display:grid;gap:10px}#code-form[hidden]{display:none}
-</style></head>
+</style><style>
+[hidden]{display:none!important}
+.container{max-width:1024px}
+.auth-shell{min-height:0;grid-template-columns:1fr 1.1fr}
+.story-panel{background:radial-gradient(ellipse at top right,#814722,transparent 69%),#242722;justify-content:center;gap:34px}
+.story-panel h2{font-size:clamp(32px,3.5vw,44px);line-height:1.1}
+.story-panel h2 span,.story-kicker,.flow-arrow{color:#ffc18b}
+.story-copy,.story-bottom{color:#eceae1;font-size:14px}
+.story-bottom{margin:0;font-size:12px}
+.form-side{min-width:0;padding:52px 42px}
+.box{min-width:0;max-width:400px}
+.access-switch{display:flex;border-radius:12px;padding:4px;background:#f1f1ed;margin:23px 0}
+.access-switch button{flex:1;border:0;color:#575954;background:none;min-height:42px;border-radius:9px;font-weight:600;cursor:pointer}
+.access-switch button[aria-pressed=true]{color:#733508;background:white;box-shadow:0 1px 5px #2222}
+#email-entry label,.box label{font-size:14px}
+#code-form label{margin:0}
+.box input:not([type=checkbox]){font-size:16px;min-height:48px}
+.box button.btn:not(.secondary){background:#a94308;color:white;min-height:48px;font-size:15px;border:0}
+.box button.btn:not(.secondary):hover{background:#813407;color:white}
+.box button:disabled{opacity:.65;cursor:wait}
+#code-note{font-size:14px;line-height:1.5;color:#494f4b;overflow-wrap:anywhere}
+#code-note[data-error]{color:#a11b16}
+#code-value{letter-spacing:.35em;font-variant-numeric:tabular-nums}
+#code-form .text-link{font-size:14px;color:#803405;font-weight:600}
+#code-actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+@media(max-width:800px){.auth-shell{grid-template-columns:1fr}.story-panel{display:none}.form-side{padding:34px 22px}.container{max-width:510px}.topbar{gap:5px}.back-link{font-size:12px}.brand{font-size:17px}}
+</style>
+</head>
 <body>
   <header class="container topbar">
     <a class="brand" href="/" aria-label="EmailGuard home">
@@ -173,11 +200,11 @@ body{background:#eeeeea;color:#23241f}button.btn:not(.secondary),.brand-mark{bac
   <main class="container auth-shell">
     <section class="story-panel" aria-label="About the EmailGuard workspace">
       <div class="story-content">
-        <div class="story-kicker"><i aria-hidden="true"></i> Evidence-first email intelligence</div>
-        <h2>Sign in to follow <span>the evidence.</span></h2>
-        <p class="story-copy">Continue to your EmailGuard workspace for campaign, domain, and sender investigations. Findings should show what was observed—and what still needs verification.</p>
+        <div class="story-kicker"><i aria-hidden="true"></i> Email diagnostics</div>
+        <h2>Trace an email<br><span>from header to link.</span></h2>
+        <p class="story-copy">Check sender authentication, inspect tracking links and review saved scans in your workspace.</p>
         <div class="flow-card" aria-label="Illustrative investigation flow from message to domain to destination">
-          <div class="flow-label">One investigation, connected signals</div>
+          <div class="flow-label">Inside a scan</div>
           <div class="flow-steps">
             <div class="flow-step"><strong>MESSAGE</strong><small>headers · MIME</small></div>
             <span class="flow-arrow" aria-hidden="true">→</span>
@@ -189,7 +216,7 @@ body{background:#eeeeea;color:#23241f}button.btn:not(.secondary),.brand-mark{bac
       </div>
       <div class="story-bottom">
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 10 3.1 3.1L15.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.4"/></svg>
-        Missing evidence stays unknown—not a made-up result.
+        Your saved scans are private to your account.
       </div>
     </section>
 
@@ -265,7 +292,7 @@ body{background:#eeeeea;color:#23241f}button.btn:not(.secondary),.brand-mark{bac
 <button class="btn" id="send-code" type="button">Send code</button>
 <label for="code-value">Six-digit code</label><input id="code-value" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
 <button class="btn" type="submit">Verify and continue</button></form></details>
-<p class="foot"><a href="/">← Back to website</a></p>
+
         <div class="secure-note"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 7V5a4 4 0 1 1 8 0v2m-9 0h10v7H3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg> Your session is handled by the EmailGuard server.</div>
       </div>
     </section>
@@ -290,24 +317,78 @@ body{background:#eeeeea;color:#23241f}button.btn:not(.secondary),.brand-mark{bac
   </script>
 <script>for(const field of document.querySelectorAll('input[type=password]')){const b=document.createElement('button');b.type='button';b.textContent='Show password';b.onclick=()=>{field.type=field.type==='password'?'text':'password';b.textContent=field.type==='password'?'Show password':'Hide password'};field.after(b)}document.querySelector('#admin-form').insertAdjacentHTML('afterend','<details><summary>Forgot password?</summary>Contact the site owner to rotate the configured administrator password and restart the service. Never send a password by email.</details>')</script><script>fetch('/api/auth/me').then(r=>r.json()).then(d=>{if(d.providers)document.querySelector('#panel-login').insertAdjacentHTML('beforeend','<p>Google · '+d.providers.google+' / SMS OTP · '+d.providers.sms+'</p><details><summary>Forgot password?</summary>Contact the installation owner for recovery. Never share your password or OTP.</details>')}).catch(()=>{})</script><script>if(location.search.includes('expired=1'))document.querySelector('#subtitle').textContent='Session expired. Sign in again.'</script><script>
 const codeForm=document.querySelector('#code-form'),sendCode=document.querySelector('#send-code'),address=document.querySelector('#code-email'),note=document.querySelector('#code-note'),pin=document.querySelector('#code-value');
-fetch('/api/auth/me').then(r=>r.json()).then(d=>{
- codeForm.hidden=!d.emailCode;
- if(d.publicSignup){
-   note.textContent=d.emailCode?'Enter your email. Your first verified sign-in creates your personal workspace.':'Waiting for sender verification. Refresh this page after activation.';
-   return;
+function publicLogin(){
+ const admin=document.getElementById('panel-admin'),entry=document.createElement('section');
+ entry.id='email-entry';
+ document.getElementById('email-access').replaceWith(entry);
+ entry.append(codeForm,note);
+ document.querySelector('.notice').hidden=true;
+ document.querySelector('.tabs').hidden=true;
+ const modes=document.createElement('div');
+ modes.className='access-switch';
+ modes.innerHTML='<button type="button" aria-controls="email-entry">Email sign-in</button><button type="button" aria-controls="panel-admin">Administrator</button>';
+ admin.before(modes,entry);
+ admin.removeAttribute('role');admin.removeAttribute('aria-labelledby');
+ document.querySelector('#admin-email').placeholder='Enter admin email';
+ document.querySelector('label[for="admin-email"]').textContent='Administrator email';
+ const [userBtn,adminBtn]=modes.children;
+ function select(isAdmin){
+   admin.hidden=!isAdmin;entry.hidden=isAdmin;
+   userBtn.setAttribute('aria-pressed',String(!isAdmin));adminBtn.setAttribute('aria-pressed',String(isAdmin));
+   document.getElementById('title').textContent=isAdmin?'Administrator sign in':'Welcome to EmailGuard';
+   document.getElementById('subtitle').textContent=isAdmin?'Use your administrator email and password.':'Sign in or create an account with your email.';
  }
- note.textContent=d.emailCode?'Approved users only. First verification creates a separate personal workspace.':'Email code delivery is not configured. Contact the site owner.';
-}).catch(()=>note.textContent='Unable to check email service.');
+ userBtn.onclick=()=>select(false);adminBtn.onclick=()=>select(true);
+ select(requestedMode==='admin');
+ if(new URLSearchParams(location.search).get('expired')==='1'){
+   const msg=document.querySelector('#logout-note');msg.hidden=false;msg.textContent='Your session expired. Please sign in again.';
+ }
+}
+const verifyButton=codeForm.querySelector('button[type=submit]'),pinLabel=codeForm.querySelector('label[for=code-value]');
+const changeEmail=document.createElement('button'),actions=document.createElement('div');
+actions.id='code-actions';changeEmail.type='button';changeEmail.className='text-link';changeEmail.textContent='Change email';
+codeForm.append(actions);
+address.placeholder='you@example.com';pin.placeholder='000000';
+let timer,until=0,busy=false,stage=false;
+function step(next){
+ stage=next;pin.hidden=pin.disabled=pinLabel.hidden=verifyButton.hidden=actions.hidden= !next;
+ address.readOnly=next;pin.value='';
+ if(next){actions.append(changeEmail,sendCode);sendCode.className='text-link';pin.focus()}
+ else{pinLabel.before(sendCode);sendCode.className='btn'}
+ tick();
+}
+function tick(){
+ const seconds=Math.max(0,Math.ceil((until-Date.now())/1000));
+ sendCode.disabled=busy||verifyButton.disabled||seconds>0;
+ sendCode.textContent=busy?'Sending…':seconds?'Resend in '+seconds+'s':stage?'Resend code':'Send code';
+ if(!seconds)clearInterval(timer);
+}
+function message(text,error=false){note.toggleAttribute('data-error',error);note.textContent=text}
+const hint='We’ll email you a six-digit code. No password needed.';
+step(false);
+changeEmail.onclick=()=>{until=0;step(false);message(hint);address.focus()};
+fetch('/api/auth/me',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+ codeForm.hidden=!d.emailCode;
+ message(d.emailCode?(d.publicSignup?hint:'Use an approved email address.'):d.publicSignup?'Email delivery is temporarily unavailable. Refresh to retry.':'Email sign-in is unavailable. Contact the site owner.',!d.emailCode);
+}).catch(()=>message('Unable to check email service. Refresh to retry.',true));
 sendCode.onclick=async()=>{
- if(!address.reportValidity())return;
- sendCode.disabled=true;note.textContent='Requesting code…';
- try{await authPost('/api/auth/email/request',{email:address.value});note.textContent='Check your inbox and spam folder. The code expires in 10 minutes.';pin.focus();let left=60;sendCode.textContent='Resend in 60s';const timer=setInterval(()=>{if(--left>0)sendCode.textContent='Resend in '+left+'s';else{clearInterval(timer);sendCode.textContent='Resend code';sendCode.disabled=false}},1000)}
- catch(e){note.textContent=e.message}finally{if(!sendCode.textContent.startsWith('Resend in'))sendCode.disabled=false}
+ if(busy||!address.reportValidity()||!address.value.trim())return;
+ busy=true;address.readOnly=true;verifyButton.disabled=changeEmail.disabled=true;tick();message('Requesting your code…');
+ try{
+   await authPost('/api/auth/email/request',{email:address.value});
+   until=Date.now()+60000;clearInterval(timer);timer=setInterval(tick,1000);
+   step(true);message('Check your inbox or spam folder. Your code expires in 10 minutes.');
+ }catch(e){message(e.message,true)}
+ finally{busy=false;address.readOnly=stage;verifyButton.disabled=changeEmail.disabled=false;tick()}
 };
 codeForm.onsubmit=async e=>{
  e.preventDefault();
+ if(!stage){sendCode.click();return}
+ if(busy||verifyButton.disabled)return;
+ verifyButton.disabled=changeEmail.disabled=true;sendCode.disabled=true;verifyButton.textContent='Verifying…';
  try{await authPost('/api/auth/email/verify',{email:address.value,code:pin.value});location.assign('/dashboard.html')}
- catch(err){note.textContent=err.message}
+ catch(err){message(err.message,true);pin.select();verifyButton.disabled=changeEmail.disabled=false;verifyButton.textContent='Verify and continue';tick()}
 };
+address.addEventListener('keydown',e=>{if(e.key==='Enter'&&!stage){e.preventDefault();sendCode.click()}});
 </script></body>
 </html>

@@ -1019,12 +1019,7 @@ async function route(req,res) {
       const html = fs.readFileSync(path.join(ROOT,'login.html'),'utf8')
         .replace(/<aside class="notice" role="note">.*?<\/aside>/, '<aside class="notice" role="note"><b>Hosted workspace</b>Use your authorized account. For a walkthrough without signing in, <a href="https://chintha131.github.io/emailguard-community/">try the public demo</a>.</aside>')
         .replace('</body>',`<script>show('admin');if(${emailCode.publicAccess}){
- const section=document.getElementById('email-access'),admin=document.getElementById('panel-admin');
- admin.before(section);section.open=true;
- const toggle=document.createElement('details');toggle.innerHTML='<summary>Administrator sign in</summary>';admin.before(toggle);toggle.append(admin);admin.hidden=false;
- document.getElementById('title').textContent='Welcome to EmailGuard';
- document.getElementById('subtitle').textContent='Use your email to create a workspace or sign back in.';
- document.querySelector('.notice').hidden=true;
+ publicLogin();
  }document.querySelectorAll('.tab,[data-show]').forEach(el=>el.hidden=true)</script></body>`);
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY'});
       return res.end(html);
