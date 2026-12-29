@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "precheck": "node scripts/render-deps.cjs",
     "check": "node --check docs/lab.js && node --check docs/dns.js && node --check docs/evidence.js && node --check docs/insights.js && node --check studio.js && node --check icons.js && node --check client.js && node --check server.js && node -e \"const fs=require('fs'),cp=require('child_process');for(const f of fs.readdirSync('lib').filter(x=>x.endsWith('.js'))){cp.execFileSync(process.execPath,['--check','lib/'+f],{stdio:'inherit'})}\"",
     "selftest": "node selftest.js",
     "self-test": "node selftest.js",

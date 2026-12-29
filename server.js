@@ -1143,5 +1143,27 @@ server.on('error', (err) => {
 });
 
 
-server.listen(PORT,hosted?'0.0.0.0':'127.0.0.1',()=>console.log(`EMAILGUARD V${VERSION} listening at http://${hosted?'0.0.0.0':'127.0.0.1'}:${PORT}`));
-
+async function startServer() {
+  if (workspaces.pool) {
+    try {
+      const db = await workspaces.pool.connect();
+      try {
+        await db.query('BEGIN');
+        await db.query('CREATE TEMP TABLE eg_connection_check (value integer) ON COMMIT DROP');
+        await db.query('INSERT INTO eg_connection_check VALUES (1)');
+        const result = await db.query('SELECT value FROM eg_connection_check');
+        if(result.rows[0]?.value !== 1)throw Error();
+        await db.query('ROLLBACK');
+        console.log('EmailGuard PostgreSQL read/write check passed');
+      } finally { db.release(true); }
+    } catch (err) {
+      const code = String(err.code || '');
+      console.error('EmailGuard PostgreSQL startup failed', /^[A-Z0-9_]{3,24}$/.test(code) ? code : 'CONNECTION_ERROR');
+      await workspaces.pool.end();
+      process.exitCode=1;
+      return;
+    }
+  }
+  server.listen(PORT,hosted?'0.0.0.0':'127.0.0.1',()=>console.log(`EMAILGUARD V${VERSION} listening at http://${hosted?'0.0.0.0':'127.0.0.1'}:${PORT}`));
+}
+startServer();
