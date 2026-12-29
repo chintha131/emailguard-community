@@ -45,13 +45,22 @@ async function main(){
   const badUserLogin=await request('POST','/api/auth/login',{email:'test-user@example.test',password:'wrong-password'});add('invalid user credentials are rejected',badUserLogin.status===401);
   const userLogin=await request('POST','/api/auth/login',{email:'test-user@example.test',password:'SelfTest_User_Pass_982!'});const userSetCookie=userLogin.headers['set-cookie'];sessionCookie=(Array.isArray(userSetCookie)?userSetCookie[0]:userSetCookie||'').split(';')[0];add('user login creates an HTTP-only server session',userLogin.status===200&&/HttpOnly/i.test(String(userSetCookie))&&!!sessionCookie);
   const userAdmin=await request('GET','/api/admin/whoami');add('user role cannot enter admin route',userAdmin.status===403);
+  for(const path of ['/api/admin/overview','/api/providers','/api/seed/health','/api/warmup/monitor','/api/terminal/check','/api/ip/ports']){
+    add('Restricted to administrators '+path,(await request('GET',path)).status===403);
+  }
+  for(const path of ['/api/tool','/api/domain/tool','/api/system-tool']){
+    add('Restricted tool '+path,(await request('POST',path,{type:'TCP',target:'example.com'})).status===403);
+  }
+  const personal=await request('GET','/api/capabilities');
+  add('Personal capabilities exclude admin tools',personal.status===200&&!personal.json.providers&&!personal.json.catalog.includes('TCP'));
   const otpSend=await request('POST','/api/auth/otp/request',{phone:'+15550104321'});for(let i=0;i<10&&!/\[DEV OTP\]/.test(boot);i++)await new Promise(r=>setTimeout(r,20));const otpCode=(boot.match(/\[DEV OTP\] Phone ending 4321: (\d{6})/)||[])[1];add('phone OTP request works in local development mode',otpSend.status===200&&otpSend.json?.channel==='development-console'&&!!otpCode,JSON.stringify(otpSend.json));
   const otpVerify=await request('POST','/api/auth/otp/verify',{phone:'+15550104321',code:otpCode||'000000'});add('phone OTP verification creates a session',otpVerify.status===200&&otpVerify.json?.user?.email==='test-user@example.test',JSON.stringify(otpVerify.json));
   const adminLogin=await request('POST','/api/auth/admin-login',{email:'admin@example.test',password:'SelfTest_Admin_Only_482!'});const adminSetCookie=adminLogin.headers['set-cookie'];sessionCookie=(Array.isArray(adminSetCookie)?adminSetCookie[0]:adminSetCookie||'').split(';')[0];add('configured admin can sign in',adminLogin.status===200&&adminLogin.json?.user?.role==='admin',JSON.stringify(adminLogin.json));
+  add('Administrator overview accessible',(await request('GET','/api/admin/overview')).status===200);
   const wrongAdmin=await request('POST','/api/auth/admin-login',{email:'someone-else@example.test',password:'SelfTest_Admin_Only_482!'});add('administrator password is restricted to allowlisted email',wrongAdmin.status===401);
   const adminRoute=await request('GET','/api/admin/whoami');add('admin-only route accepts configured administrator',adminRoute.status===200&&adminRoute.json?.role==='admin',JSON.stringify(adminRoute.json));
   const dash=await request('GET','/dashboard.html');add('GET /dashboard.html for authenticated user',dash.status===200&&/EMAIL CAMPAIGN FORENSICS DASHBOARD/i.test(dash.body)&&/V31\.2030\.6/.test(dash.body),`HTTP ${dash.status}; dashboard=${/EMAIL CAMPAIGN FORENSICS DASHBOARD/i.test(dash.body)}; version=${/V31\.2030\.6/.test(dash.body)}`);
-  add('authenticated dashboard community links',dash.body.includes('id="community-nav"')&&['#readme','/blob/main/CONTRIBUTING.md','/blob/main/LICENSE','/blob/main/SECURITY.md'].every(suffix=>dash.body.includes('https://github.com/chintha131/emailguard-community'+suffix)));
+  add('authenticated dashboard excludes community links',!dash.body.includes('id="community-nav"')&&['#readme','/blob/main/CONTRIBUTING.md','/blob/main/LICENSE','/blob/main/SECURITY.md'].every(suffix=>!dash.body.includes('https://github.com/chintha131/emailguard-community'+suffix)));
   add('canonical dashboard asset',fs.existsSync(path.join(ROOT,'dashboard.html')));
   add('legacy numeric score removed',!/>\s*SCORE\s*</i.test(dash.body)&&!/\/\s*100/.test(dash.body));
   add('score mode control removed',!/SCORE MODE|set-score|aria-label="Score mode"/i.test(dash.body));

@@ -214,3 +214,7 @@ dialog [role=status]{margin-block:12px;line-height:1.65}
 .forensic-empty b,.forensic-empty span{display:block;margin:6px}
 #system-tool-result{overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:740px){.eg-row,.eg-providers{grid-template-columns:1fr;gap:4px}.eg-detail{padding:12px}}
+
+body:not([data-access="admin"]) :is(#v31-operations-console,[onclick="runAdvancedSelfTest()"],[onclick="v30Providers()"],[onclick="v30AuditLog()"],[onclick="openSystemTools()"]){display:none!important}
+@media(min-width:1200px){body[data-access="user"] #forensics-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:651px) and (max-width:1199px){body[data-access="user"] #forensics-metrics .forensic-metric:last-child{grid-column:span 2}}

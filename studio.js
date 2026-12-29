@@ -23,7 +23,8 @@ window.switchTab=t=>{
  orig(t);crumb.textContent=titles[t];body.classList.remove('open');scrollTo(0,0);
  if(t==='history')refreshForensicsDashboard();
 };
-const buttons=[...nav.children],badge=$('nav-issue-badge'),community=$('community-nav');
+const isAdmin=user.role==='admin';body.dataset.access=isAdmin?'admin':'user';
+const buttons=[...nav.children],badge=$('nav-issue-badge');
 nav.replaceChildren();body.prepend(nav);
 const mobile=()=>innerWidth<=950;
 const toggle=()=>{if(mobile())body.classList.toggle('open');else pref('mini',body.classList.toggle('mini')?'1':'0')};
@@ -104,20 +105,38 @@ group('Investigation',old(3,titles.issues,'triangle-alert'),btn('Evidence graph'
 buttons[3].append(badge);
 group('AI intelligence',old(4,'AI Labs','brain'),...['Advisor','Copy evaluator','Text banner','Redacted summary'].map((s,i)=>btn(s,()=>{switchTab('ai');switchAIMode(['chat','copy','banner','repair'][i])},['mail','copy','chart-bar','shield-check'][i])));
 group('Domain intelligence',old(5,'Domain analyzer','globe'),btn('DNS records',openSystemTools,'search'),btn('RDAP / WHOIS',()=>lookup('RDAP',v30RDAP),'globe'),btn('DNSBL check',()=>lookup('DNSBL',v30DNSBL),'shield-check'),btn('Authentication',openDomainHyperView,'mail'));
-group('Diagnostics',old(6,'System tools','wrench'),btn('Gmail seed health',()=>jump('#seed-health-result'),'mail'),btn('Warmup monitoring',()=>jump('#v31-warmup-result'),'activity'),btn('Network diagnostics',()=>jump('#v31-ip-target'),'globe'));
-group('Reports',btn('Export center',()=>switchTab('history'),'chart-bar'),btn('Audit logs',()=>result(v30AuditLog),'history'),old(8,'Copy selection','copy'));
+if(isAdmin)group('Diagnostics',old(6,'System tools','wrench'),btn('Gmail seed health',()=>jump('#seed-health-result'),'mail'),btn('Warmup monitoring',()=>jump('#v31-warmup-result'),'activity'),btn('Network diagnostics',()=>jump('#v31-ip-target'),'globe'));
+group('Reports',btn('Export center',()=>switchTab('history'),'chart-bar'),...(isAdmin?[btn('Audit logs',()=>result(v30AuditLog),'history')]:[]),old(8,'Copy selection','copy'));
 const profile=make('dialog','panel-border','<h2>User profile</h2><p>'+esc(user.email)+' · '+esc(user.role)+'</p><p>Signed in on this browser</p>');body.append(profile);
 profile.append(bar(btn('Settings',()=>{profile.close();openSettings()}),btn('Sign out',logoutDemo),btn('Close',()=>profile.close())));
-group('Administration',btn('Providers',()=>result(v30Providers),'globe'),old(7,'Self test','flask-conical'),old(9,'Settings','settings'),btn('User profile',()=>profile.showModal(),'user'),old(10,'Logout','log-out'));
-// Reuse the actual anchors so the sidebar, keyboard search and static fallback all share the same destinations.
-community.open=pref('groupCommunity & docs')!=='0';
-community.ontoggle=()=>pref('groupCommunity & docs',community.open?'1':'0');
-for(const [i,link] of [...community.querySelectorAll('a')].entries())link.insertAdjacentHTML('afterbegin',icon(['mail','users','shield-check','shield-check'][i]));
-nav.append(community);
+if(isAdmin){
+ const overview=make('dialog','panel-border','<h2>Admin overview</h2><p>All workspaces · aggregate counts only</p><div role="status"></div>');
+ body.append(overview);
+ async function refreshAdmin(){
+   const content=overview.querySelector('[role=status]');
+   content.textContent='Checking service status…';
+   try{
+     const stats=await getApi('/api/admin/overview');
+     content.replaceChildren();
+     for(const [key,value] of Object.entries(stats)){
+       const line=make('div','mj-row'),v=make('strong');v.textContent=value??'Unavailable';line.append(key,v);content.append(line);
+     }
+   }catch(err){content.textContent=err.message}
+ }
+ overview.append(bar(btn('Refresh',refreshAdmin),btn('Close',()=>overview.close())));
+ group('Admin tools',btn('Admin overview',()=>{overview.showModal();return refreshAdmin()},'shield-check'),btn('Providers',()=>result(v30Providers),'globe'),old(7,'Self test','flask-conical'),btn('Operations console',()=>jump('#v31-operations-console'),'wrench'));
+}else{
+ for(const el of all('.forensic-tool'))if(/^(AUDIT LOG|PROVIDERS)$/.test(el.querySelector('b')?.textContent.trim()))el.remove();
+
+ $('set-ports')?.closest('label')?.style.setProperty('display','none','important');
+ for(const item of [...$('system-tool-type').options])if(['TCP','PING','TRACE'].includes(item.value))item.remove();
+ for(const b of all('.tool-btn'))if(/^(TCP|TRACE|PING)/.test(b.textContent.trim()))b.remove();
+}
+group('My account',old(9,'Settings','settings'),btn('User profile',()=>profile.showModal(),'user'),old(10,'Logout','log-out'));
 const closeNav=btn('×',()=>body.classList.remove('open'));closeNav.className='close-nav';closeNav.setAttribute('aria-label','Close navigation');nav.append(closeNav);
 nav.addEventListener('click',e=>{if(e.target.closest('details button, details a'))body.classList.remove('open')});
 const shade=make('div','shade');shade.onclick=()=>body.classList.remove('open');body.append(shade);
-const search=make('input');search.placeholder='Search tools, reports or docs…';search.setAttribute('list','routes');
+const search=make('input');search.placeholder='Search tools or reports…';search.setAttribute('list','routes');
 const dl=make('datalist');dl.id='routes';const links=all('nav details button, nav details a');for(const b of links)dl.append(new Option(b.title,b.title));
 function find(){let b=links.find(b=>b.title.toLowerCase()===search.value.trim().toLowerCase());if(b)b.click();else{switchTab('history');$('histQuery').value=search.value;renderHistory()}search.value=''}
 search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find()}};search.oninput=()=>{if(links.some(b=>b.tagName==='BUTTON'&&b.title===search.value))find()};
@@ -130,7 +149,7 @@ window.paintEvidence=()=>{const active=!!state.currentScan;wrap.classList.toggle
 wrap.firstChild.textContent=active?'Selected scan · Authentication and tracking':'No scan selected';
 for(const e of evidence.children){e.dataset.status=/\bPASS\b/i.test(e.textContent)?'pass':/\bFAIL\b/i.test(e.textContent)?'fail':'other'}};
 const shell=q('.forensics-shell'),metrics=$('forensics-metrics'),head=q('.forensics-head');
-head.children[0].innerHTML='<small>WORKSPACE / OVERVIEW</small><h1>Campaign overview</h1>';
+head.children[0].innerHTML=isAdmin?'<small>ADMINISTRATOR</small><h1>Campaign overview</h1>':'<small>PERSONAL WORKSPACE</small><h1>My campaigns</h1>';
 const range=make('div','row','<select id="days" aria-label="History range"><option value="0">All retained scans</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>');
 range.append(btn('Refresh',refreshForensicsDashboard,'activity'),btn('Scan email',()=>switchTab('scanner'),'scan-line'),btn('Bulk verify',()=>switchTab('bulk'),'users'));head.after(range);
 $('days').onchange=refreshForensicsDashboard;
@@ -139,6 +158,11 @@ metrics.after(charts);charts.after(q('.forensics-lower-grid'));
 all('.forensic-metric').forEach((e,i)=>{e.insertAdjacentHTML('afterbegin',icon(['chart-bar','globe','mail','triangle-alert','shield-check','clock'][i]));e.tabIndex=0;e.role='button';e.onclick=()=>i===4?result(v30Providers):switchTab(i===3?'issues':'history');e.onkeydown=x=>{if(['Enter',' '].includes(x.key))e.click()}});
 const fold=make('details','panel-border','<summary>V31 Operations / Evidence console</summary>');shell.append(fold);fold.append($('v31-operations-console'));
 const more=make('details','panel-border','<summary>Advanced tools & campaign comparison</summary>');fold.before(more);more.append(q('.forensics-tools-grid'),q('.forensics-control-grid'));
+if(!isAdmin){
+ fold.style.setProperty('display','none','important');
+ $('fm-providers').closest('.forensic-metric').style.setProperty('display','none','important');
+ $('tool-state').closest('details').style.setProperty('display','none','important');
+}
 let scans=[],revision=0;
 window.chartUpdate=async d=>{
  const rev=++revision;
@@ -301,7 +325,7 @@ settings.firstElementChild.firstElementChild.after(extra);
 const apply=()=>{$('live-diagnostics-input').checked=!!state.settings.live;window.zone=$('zone').value=pref('zone')==='Asia/Kolkata'?'Asia/Kolkata':'UTC';theme(pref('theme')||'light');$('theme').value=pref('theme');$('size').value=pref('size')||'14';body.style.fontSize=(+$('size').value+({large:2,compact:-1}[state.settings.scale]||0))+'px';$('chunks').value=pref('chunks')||8;window.chunkSize=+$('chunks').value||8};apply();
 let dirty=false;settings.oninput=()=>dirty=true;
 const cards=all('#settings-modal .settings-grid');cards[0].before(make('h2','','Scanner & display'));cards[1].before(make('h2','','Diagnostics & privacy'));
-extra.append(btn('View provider status',async()=>{const data=await api('/api/provider-status',{});$('providerData').textContent=JSON.stringify(data,null,2)}),make('pre','','<span id="providerData">Provider status has not been requested.</span>'));
+if(isAdmin)extra.append(btn('View provider status',async()=>{const data=await api('/api/provider-status',{});$('providerData').textContent=JSON.stringify(data,null,2)}),make('pre','','<span id="providerData">Provider status has not been requested.</span>'));
 const op=openSettings,cl=closeSettings,sv=saveSettings,rs=resetSettings;
 window.openSettings=()=>{op();apply();dirty=false};
 window.closeSettings=()=>{if(!dirty||confirm('Discard unsaved changes?')){dirty=false;cl();applySettings();apply()}};

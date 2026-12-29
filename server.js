@@ -931,8 +931,19 @@ const TOOL_CATALOG=Object.freeze([
 'URL_AUDIT','TRACKING_PARAMETER_AUDIT','REDIRECT_CHAIN','PIXEL_ANALYZER','TRACKING_DOMAIN_HEALTH',
 'CAMPAIGN_FORENSICS','WARMUP_IP','SEED_HEALTH','MIME_PARSER','IMAGE_PREVIEW','BULK_VERIFICATION','ISSUE_CENTER','REPORT_EXPORT','EVIDENCE_GRAPH','AI_ADVISOR'
 ]);
+const adminOperations=new Set(['TCP','PING','TRACE','PORT_MATRIX','SMTP','STARTTLS','MAIL_SERVER_HEALTH','WARMUP_IP','SEED_HEALTH']);
+function visibleCapabilities(admin){
+ const info=capabilities();
+ if(admin)return info;
+ delete info.providers;
+ info.catalog=info.catalog.filter(name=>!adminOperations.has(name));
+ info.toolCount=info.catalog.length;
+ info.tools.terminal=false;info.tools.warmupMonitoring=false;
+ return info;
+}
 function capabilities(){return {version:VERSION,historyStorage:workspaces.persistent?"PostgreSQL":workspaces.disk?"SQLite":"Temporary memory",localMode:!hosted,toolCount:TOOL_CATALOG.length,catalog:[...TOOL_CATALOG],tools:{mime:true,html:true,pixels:true,links:true,redirects:true,dns:true,http:true,tls:true,bulk:true,comparison:true,exports:true,rdap:true,dnsbl:false,asn:false,mailbox:false,eventDb:false,browserJs:false,terminal:process.platform==='win32',warmupMonitoring:true,seedHealth:false},providers:{rdap:'PUBLIC_ENDPOINT',dns:'LOCAL_RESOLVER+GOOGLE_DOH+CLOUDFLARE_DOH',asn:'NOT_CONFIGURED',reputation:'NOT_CONFIGURED',mailbox:'NOT_CONFIGURED — opt-in confirmation required',events:mailjet.status()}}}
-function toolCatalog(){
+function toolCatalog(admin){
+  const available=TOOL_CATALOG.filter(name=>admin||!adminOperations.has(name));
   const status=name=>{
     if(['ASN','ARIN','LOCATION','SEED_HEALTH'].includes(name))return 'NOT_CONNECTED';
     if(['PING','TRACE'].includes(name)&&process.platform!=='win32')return 'WINDOWS_ONLY';
@@ -943,7 +954,7 @@ function toolCatalog(){
     if(name==='DNSSEC')return 'RECORDS_ONLY';
     return 'AVAILABLE';
   };
-  return {version:VERSION,toolCount:TOOL_CATALOG.length,tools:TOOL_CATALOG.map(name=>({name,status:status(name)}))};
+  return {version:VERSION,toolCount:available.length,tools:available.map(name=>({name,status:status(name)}))};
 }
 function validateScanSchema(s){const required=['message','authentication','mime','content','tracking','issues','health','summary'];const missing=required.filter(k=>!(k in (s||{})));return {valid:missing.length===0,missing,schema:'emailguard.scan.v1'};}
 function compareCampaign(scans){const arr=(scans||[]).slice(0,20);return {count:arr.length,generatedAt:now(),items:arr.map((s,i)=>({index:i,subject:s.message?.subject||'',fingerprint:scanFingerprint(s),health:s.health,counts:s.summary}))};}
@@ -1051,6 +1062,8 @@ async function route(req,res) {
   }
   if(url.pathname.startsWith('/api/') && !auth.current(req))return json(res,401,{error:'Sign in is required.'});
   const user=auth.current(req);
+  const admin=user?.role==='admin';
+  if(!admin&&/^\/api\/(?:admin|providers|provider-status|seed|warmup|ip|terminal)(?:\/|$)/.test(url.pathname))return json(res,403,{error:'Administrator access required.'});
   let space;
   if(user && url.pathname.startsWith('/api/')){
     try{space=await workspaces.get(user)}catch{return json(res,503,{error:'History storage unavailable'})}
@@ -1059,7 +1072,15 @@ async function route(req,res) {
   if(url.pathname==='/api/preferences'&&req.method==='GET')return json(res,200,{preferences:space.preferences||null});
   if(url.pathname.startsWith('/api/admin/') && auth.current(req)?.role!=='admin')return json(res,403,{error:'Administrator access is required.'});
   if(req.method==='GET' && /^\/(dashboard|issue-center)\.html$/.test(url.pathname)&&!user){res.writeHead(302,{Location:url.pathname==='/dashboard.html'?'/':'/login.html','Cache-Control':'no-store'});return res.end()}
-  if(req.method==='GET' && url.pathname==='/api/forensics-dashboard') return json(res,200,forensicsDashboard(scanHistory.filter(x=>!Number(url.searchParams.get('days'))||Date.parse(x.generatedAt)>=Date.now()-Number(url.searchParams.get('days'))*86400000)));
+  if(req.method==='GET' && url.pathname==='/api/admin/overview'){
+    const counts=workspaces.pool?(await workspaces.pool.query('SELECT count(*)::int AS reports,count(DISTINCT owner)::int AS workspaces FROM eg_history')).rows[0]:{};
+    return json(res,200,{'Storage':capabilities().historyStorage,'Workspaces with scans':counts.workspaces,'Retained reports':counts.reports,'Mailjet reporting':mailjet.status(),'Email code delivery':await emailCode.available()?'Sender ready':'Unavailable','Checked at':now()});
+  }
+  if(req.method==='GET' && url.pathname==='/api/forensics-dashboard'){
+    const report=forensicsDashboard(scanHistory.filter(x=>!Number(url.searchParams.get('days'))||Date.parse(x.generatedAt)>=Date.now()-Number(url.searchParams.get('days'))*86400000));
+    if(!admin){delete report.metrics.providersDetected;delete report.providerNote}
+    return json(res,200,report);
+  }
   if(req.method==='GET' && url.pathname==='/api/asset-preview') {
     return servePreview(res,url.searchParams.get('url'));
   }
@@ -1068,8 +1089,8 @@ async function route(req,res) {
   if(req.method==='GET' && url.pathname==='/api/audit-log') return envelopeJson(res,200,Date.now(),true,{items:auditLog.slice(-100)},[],[]);
   if(req.method==='GET' && url.pathname==='/api/providers') return envelopeJson(res,200,Date.now(),true,capabilities().providers,[],[]);
   if(req.method==='GET' && url.pathname==='/api/warmup/plans') return envelopeJson(res,200,Date.now(),true,{items:warmupPlans},[],[]);
-  if(req.method==='GET' && url.pathname==='/api/capabilities') return json(res,200,capabilities());
-  if(req.method==='GET' && url.pathname==='/api/tool-catalog') return json(res,200,toolCatalog());
+  if(req.method==='GET' && url.pathname==='/api/capabilities') return json(res,200,visibleCapabilities(admin));
+  if(req.method==='GET' && url.pathname==='/api/tool-catalog') return json(res,200,toolCatalog(admin));
   if(req.method==='GET' && url.pathname==='/api/seed/health') return envelopeJson(res,200,Date.now(),true,seedHealth(),[],[]);
   if(req.method==='GET' && url.pathname==='/api/warmup/monitor') return envelopeJson(res,200,Date.now(),true,{items:warmupObservations},[],[]);
   if(req.method==='GET' && (url.pathname==='/' || !url.pathname.startsWith('/api/'))) {
@@ -1091,6 +1112,10 @@ async function route(req,res) {
     if(req.method!=='POST') return json(res,405,{error:'POST required'});
     if(!auth.current(req))return json(res,401,{error:'Sign in is required.'});
     const startedAt=Date.now();
+    if(!admin&&['/api/domain/tool','/api/tool','/api/system-tool'].includes(url.pathname)){
+      const targetType=url.pathname==='/api/tool'?(body.tool||body.type):body.type;
+      if(adminOperations.has(String(targetType||'').toUpperCase()))return json(res,403,{error:'Administrator access required.'});
+    }
     if(url.pathname==='/api/admin/mailjet'){
       if(user?.role!=='admin')return json(res,403,{error:'Administrator access required.'});
       return json(res,200,await mailjet.sync(body.action,String(body.campaign||'')));
@@ -1129,7 +1154,7 @@ async function route(req,res) {
     if(url.pathname==='/api/link-test') { if(/unsubscribe|optout|opt-out|manage.?preferences|email.?preferences/i.test(String(body.url||'')) && body.confirmUnsubscribe!==true) return json(res,200,{status:'NOT_TESTED',blocked:true,reason:'Unsubscribe URLs require explicit confirmation'}); return json(res,200,await enrichUrl(String(body.url||''),body.timeoutMs||8000,body.maxRedirects||8)); }
     if(url.pathname==='/api/compare-emails') return json(res,200,await compareEmailPayload(String(body.emailA||''),String(body.emailB||'')));
     if(url.pathname==='/api/asset-preview') return servePreview(res,body.url);
-    if(url.pathname==='/api/capabilities') return json(res,200,capabilities());
+    if(url.pathname==='/api/capabilities') return json(res,200,visibleCapabilities(admin));
     if(url.pathname==='/api/scan-history') return json(res,200,{items:scanHistory.map(x=>({scanId:x.scanId,domains:(x.domains||[]).map(d=>d.domain),issues:x.issues||[],generatedAt:x.generatedAt,fingerprint:x.fingerprint,subject:x.message?.subject,health:x.health,summary:x.summary}))});
     if(url.pathname==='/api/preferences'){
       if(!body || JSON.stringify(body).length>4000||Object.values(body).some(v=>!['number','string','boolean'].includes(typeof v)))return json(res,400,{error:'Invalid settings'});
